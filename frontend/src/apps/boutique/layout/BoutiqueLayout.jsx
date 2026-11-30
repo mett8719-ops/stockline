@@ -3,6 +3,7 @@ import {
   Boxes,
   ChevronDown,
   ClipboardList,
+  CreditCard,
   FileText,
   LayoutDashboard,
   Lightbulb,
@@ -38,6 +39,7 @@ const navigation = [
   { label: "Messagerie", path: "/messaging", permission: "messaging", icon: MessageSquare },
   { label: "Tickets support", path: "/tickets", permission: "tickets", icon: MessageSquare },
   { label: "Suggestions", path: "/suggestions", permission: "suggestions", icon: Lightbulb },
+  { label: "Mon abonnement", path: "/subscription", permission: "settings", icon: CreditCard },
   { label: "Paramètres", path: "/settings", permission: "settings", icon: Settings },
 ];
 

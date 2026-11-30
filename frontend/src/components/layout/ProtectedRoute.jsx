@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/core/hooks/useAuth.js";
 import { authStore } from "@/core/store/authStore.js";
 
@@ -35,12 +35,22 @@ export function ShopStatusBlocked({ status }) {
         <p className="mt-3 text-slate-600">
           {status.message || SHOP_STATUS_MESSAGES[status.code]}
         </p>
-        <a
-          className="mt-6 inline-flex rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
-          href={`mailto:${supportEmail}`}
-        >
-          Contacter le support
-        </a>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {status.code === "SHOP_SUSPENDED" && (
+            <Link
+              className="inline-flex rounded-lg bg-brand-600 px-4 py-2 font-semibold text-white hover:bg-brand-700"
+              to="/subscription"
+            >
+              Régulariser par Mobile Money
+            </Link>
+          )}
+          <a
+            className="inline-flex rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700"
+            href={`mailto:${supportEmail}`}
+          >
+            Contacter le support
+          </a>
+        </div>
       </section>
     </main>
   );
@@ -60,8 +70,11 @@ export default function ProtectedRoute({ children }) {
   const location = useLocation();
   const { isAuthenticated, isInitialized } = useAuth();
   const blockingStatus = authStore((state) => state.blockingStatus);
+  const allowSuspendedSubscription =
+    blockingStatus?.code === "SHOP_SUSPENDED" &&
+    location.pathname === "/subscription";
 
-  if (blockingStatus) {
+  if (blockingStatus && !allowSuspendedSubscription) {
     return <ShopStatusBlocked status={blockingStatus} />;
   }
 

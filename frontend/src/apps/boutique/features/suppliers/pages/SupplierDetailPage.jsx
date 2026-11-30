@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   ArrowLeft,
@@ -5,6 +6,7 @@ import {
   CircleDollarSign,
   ClipboardList,
   Package,
+  PackagePlus,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -17,7 +19,8 @@ import { parseApiError } from "@/core/api/errors.js";
 import { formatDate } from "@/core/utils/formatDate.js";
 import { formatMoney } from "@/core/utils/formatMoney.js";
 import { paymentMethodLabels } from "@/core/utils/labels.js";
-import { useSupplier } from "../hooks.js";
+import { useCreateSupplierPurchase, useSupplier } from "../hooks.js";
+import SupplierPurchaseModal from "../components/SupplierPurchaseModal.jsx";
 
 const purchaseStatusLabels = {
   commande: "Commandée",
@@ -128,11 +131,24 @@ function PurchaseLines({ lines }) {
 export default function SupplierDetailPage() {
   const { supplierId } = useParams();
   const supplierQuery = useSupplier(supplierId);
+  const purchaseMutation = useCreateSupplierPurchase();
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
+  const [purchaseSuccess, setPurchaseSuccess] = useState(false);
   const supplier = supplierQuery.data;
   const debt = supplier?.soldeDu ?? 0;
   const queryError = supplierQuery.error
     ? parseApiError(supplierQuery.error).message
     : "";
+
+  async function submitPurchase(purchase) {
+    await purchaseMutation.mutateAsync({ supplierId, purchase });
+    setPurchaseSuccess(true);
+  }
+
+  async function refreshSupplier() {
+    const result = await supplierQuery.refetch();
+    if (result.isError) throw result.error;
+  }
 
   if (supplierQuery.isPending) return <SupplierDetailSkeleton />;
 
@@ -164,6 +180,16 @@ export default function SupplierDetailPage() {
         <ArrowLeft aria-hidden="true" className="h-4 w-4" />
         Retour aux fournisseurs
       </Link>
+
+      {purchaseSuccess && (
+        <div
+          aria-live="polite"
+          className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+          role="status"
+        >
+          Réception enregistrée. Le stock et le solde fournisseur sont mis à jour; la trésorerie est impactée si un paiement comptant a été saisi.
+        </div>
+      )}
 
       {supplierQuery.isError && (
         <div
@@ -210,9 +236,20 @@ export default function SupplierDetailPage() {
               </div>
             </div>
           </div>
-          <p className="shrink-0 text-sm text-slate-500">
-            Fournisseur depuis le {supplier.createdAt ? formatDate(supplier.createdAt) : "—"}
-          </p>
+          <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
+            <p className="text-sm text-slate-500">
+              Fournisseur depuis le {supplier.createdAt ? formatDate(supplier.createdAt) : "—"}
+            </p>
+            <Button
+              onClick={() => {
+                setPurchaseSuccess(false);
+                setIsPurchaseModalOpen(true);
+              }}
+            >
+              <PackagePlus aria-hidden="true" className="h-4 w-4" />
+              Enregistrer une réception
+            </Button>
+          </div>
         </div>
 
         {supplier.produitsHabituels?.length > 0 && (
@@ -369,6 +406,16 @@ export default function SupplierDetailPage() {
           )}
         </section>
       </div>
+
+      {isPurchaseModalOpen && (
+        <SupplierPurchaseModal
+          isPending={purchaseMutation.isPending}
+          onClose={() => setIsPurchaseModalOpen(false)}
+          onRefresh={refreshSupplier}
+          onSubmit={submitPurchase}
+          supplier={supplier}
+        />
+      )}
     </main>
   );
 }

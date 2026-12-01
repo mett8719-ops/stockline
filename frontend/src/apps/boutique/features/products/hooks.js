@@ -15,11 +15,12 @@ const productKeys = {
   categories: ["categories"],
 };
 
-export function useProducts(filters) {
+export function useProducts(filters, { enabled = true } = {}) {
   return useQuery({
     queryKey: productKeys.list(filters),
     queryFn: ({ signal }) => fetchProducts({ ...filters, signal }),
     placeholderData: (previousData) => previousData,
+    enabled,
   });
 }
 

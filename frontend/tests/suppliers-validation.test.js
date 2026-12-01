@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   validateSupplierDetailResponse,
   validateSupplierListResponse,
+  validateSupplierPurchaseResponse,
 } from "../src/apps/boutique/features/suppliers/schemas.js";
 
 const validSupplier = {
@@ -81,5 +82,29 @@ test("supplier list response rejects malformed supplier debt", () => {
   assert.throws(
     () => validateSupplierListResponse(data, validMeta),
     /fournisseur invalide/,
+  );
+});
+
+test("purchase response validates the created order and updated supplier debt", () => {
+  const response = {
+    achat: {
+      _id: "purchase-id",
+      reference: "ACH-2026-0001",
+      montantTotal: 50000,
+      montantPaye: 35000,
+      montantRestant: 15000,
+      lignes: [],
+    },
+    fournisseur: {
+      id: "supplier-id",
+      nom: "Fournisseur Exemple",
+      soldeDu: 15000,
+    },
+  };
+
+  assert.equal(validateSupplierPurchaseResponse(response), response);
+  assert.throws(
+    () => validateSupplierPurchaseResponse({ ...response, achat: null }),
+    /confirmation de réception fournisseur est invalide/,
   );
 });

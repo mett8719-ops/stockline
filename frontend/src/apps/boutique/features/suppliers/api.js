@@ -2,6 +2,7 @@ import apiClient from "@/core/api/client.js";
 import {
   validateSupplierDetailResponse,
   validateSupplierListResponse,
+  validateSupplierPurchaseResponse,
 } from "./schemas.js";
 
 export async function fetchSuppliers({ page, q, signal }) {
@@ -22,4 +23,12 @@ export async function fetchSupplier(supplierId, { signal } = {}) {
     { signal },
   );
   return validateSupplierDetailResponse(response?.data);
+}
+
+export async function createSupplierPurchase({ supplierId, purchase }) {
+  const { data: response } = await apiClient.post(
+    `/suppliers/${encodeURIComponent(supplierId)}/purchases`,
+    purchase,
+  );
+  return validateSupplierPurchaseResponse(response?.data);
 }

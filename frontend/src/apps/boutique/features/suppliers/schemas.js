@@ -123,3 +123,25 @@ export function validateSupplierDetailResponse(supplier) {
 
   return supplier;
 }
+
+export function validateSupplierPurchaseResponse(response) {
+  if (
+    !isRecord(response) ||
+    !isRecord(response.achat) ||
+    !isRecord(response.fournisseur) ||
+    typeof (response.achat._id ?? response.achat.id) !== "string" ||
+    typeof response.achat.reference !== "string" ||
+    !Array.isArray(response.achat.lignes) ||
+    typeof (response.fournisseur._id ?? response.fournisseur.id) !== "string" ||
+    typeof response.fournisseur.nom !== "string"
+  ) {
+    throw new TypeError("La confirmation de réception fournisseur est invalide.");
+  }
+
+  assertAmount(response.achat.montantTotal, "achat.montantTotal");
+  assertAmount(response.achat.montantPaye, "achat.montantPaye");
+  assertAmount(response.achat.montantRestant, "achat.montantRestant");
+  assertAmount(response.fournisseur.soldeDu, "fournisseur.soldeDu");
+
+  return response;
+}

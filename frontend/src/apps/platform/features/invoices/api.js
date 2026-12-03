@@ -1,0 +1,22 @@
+import apiClient from "@/core/api/client.js";
+
+export async function fetchInvoices(params = {}) {
+  const cleanParams = {};
+  if (params.page) cleanParams.page = params.page;
+  if (params.limit) cleanParams.limit = params.limit;
+  if (params.q) cleanParams.q = params.q;
+  if (params.planId) cleanParams.planId = params.planId;
+  if (params.statut) cleanParams.statut = params.statut;
+  if (params.from) cleanParams.from = params.from;
+  if (params.to) cleanParams.to = params.to;
+
+  const { data } = await apiClient.get("/platform/invoices", {
+    params: cleanParams,
+  });
+  return data;
+}
+
+export async function remindInvoice(id) {
+  const { data } = await apiClient.post(`/platform/invoices/${encodeURIComponent(id)}/remind`);
+  return data;
+}

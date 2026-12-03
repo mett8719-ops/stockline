@@ -19,7 +19,7 @@ const {
   idParam, paginationQuery, dateRangeQuery, objectId,
   money, phone, safeText, permissionList,
 } = require("../../../core/common-schemas");
-const { SHOP_STATUS, BILLING_CYCLE } = require("../../../core/constants");
+const { SHOP_STATUS, BILLING_CYCLE, NOTIFICATION_CATEGORIES } = require("../../../core/constants");
 
 const shops = require("../features/shop/controllers/shop.controllers");
 const analytics = require("../features/analytic/controllers/analytic.controllers");
@@ -27,6 +27,7 @@ const billing = require("../features/billing/controllers/billing.controllers");
 const plans = require("../features/plan-admin/controllers/plan-admin.controllers");
 const flags = require("../features/feature-flag/controllers/feature-flag.controllers");
 const settings = require("../features/setting/controllers/setting.controllers");
+const notificationsBroadcast = require("../features/notification/controllers/broadcast.controllers");
 const signupReview = require("../features/signup-review/routes/signup-review.route");
 
 const router = express.Router();
@@ -395,5 +396,37 @@ registerRoute({
 // -- BLOCAGE IP DEFINITIF ----------------------------------------------
 router.post('/security/block-ip', superAdminOnly, settings.blockIp);
 router.delete('/security/block-ip/:ip', superAdminOnly, settings.unblockIp);
+
+// ══ NOTIFICATIONS BROADCAST (PANNES / ALERTES) ═════════════════════════
+const broadcastSchema = z
+  .object({
+    titre: safeText(200),
+    message: z.string().trim().min(5).max(500),
+    categorie: z
+      .enum(Object.values(NOTIFICATION_CATEGORIES))
+      .default(NOTIFICATION_CATEGORIES.SYSTEM),
+    cibleType: z
+      .enum(["tous", "boutiques", "roles", "plans", "plateforme"])
+      .default("tous"),
+    rolesCibles: z.array(z.string()).max(15).optional(),
+    plansCibles: z.array(objectId).max(20).optional(),
+    statutsBoutique: z.array(z.enum(Object.values(SHOP_STATUS))).optional(),
+  })
+  .openapi("BroadcastNotification");
+
+router.post(
+  "/notifications/broadcast",
+  superAdminOnly,
+  validate({ body: broadcastSchema }),
+  notificationsBroadcast.broadcastNotification,
+);
+registerRoute({
+  method: "post",
+  path: "/platform/notifications/broadcast",
+  tags: ["Plateforme"],
+  summary: "Diffuser une notification broadcast (panne, maintenance, alerte)",
+  request: { body: broadcastSchema },
+  responses: { 201: platformResponse },
+});
 
 module.exports = router;

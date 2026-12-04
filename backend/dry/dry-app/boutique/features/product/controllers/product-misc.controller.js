@@ -12,7 +12,34 @@ const { tenantScope, tenantPayload } = require("../../../../../core/tenant-guard
 
 const ProductModel = require("../model/product.model");
 const CategoryModel = require("../../category/model/category.model");
+const UnitModel = require("../../unit/model/unit.model");
 const StockMovementModel = require("../../stock/model/stock-movement.model");
+
+const DEFAULT_CATEGORIES = [
+  { nom: "Fruits", couleur: "#16a34a", ordre: 1 },
+  { nom: "Légumes", couleur: "#22c55e", ordre: 2 },
+  { nom: "Céréales", couleur: "#eab308", ordre: 3 },
+  { nom: "Tubercules", couleur: "#f97316", ordre: 4 },
+  { nom: "Alimentation", couleur: "#0ea5e9", ordre: 5 },
+  { nom: "Boissons", couleur: "#2563eb", ordre: 6 },
+  { nom: "Hygiène", couleur: "#9333ea", ordre: 7 },
+];
+
+const DEFAULT_UNITS = [
+  { nom: "Pièce", ordre: 1 },
+  { nom: "Kilogramme (kg)", ordre: 2 },
+  { nom: "Sac", ordre: 3 },
+  { nom: "Litre", ordre: 4 },
+  { nom: "Carton", ordre: 5 },
+  { nom: "Boîte", ordre: 6 },
+  { nom: "Bidon", ordre: 7 },
+  { nom: "Paquet", ordre: 8 },
+  { nom: "Bouteille", ordre: 9 },
+];
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 const ShopModel = require("../../../../platform/features/shop/model/shop.model");
 const stockService = require("../../stock/model/stock.service");
 
@@ -182,9 +209,19 @@ const exportAll = asyncHandler(async (req, res) => {
 
 /** GET /categories — Categories avec le nombre de produits de chacune. */
 const listCategories = asyncHandler(async (req, res) => {
-  const categories = await CategoryModel.find(tenantScope(req, { actif: true }))
+  let categories = await CategoryModel.find(tenantScope(req, { actif: true }))
     .sort({ ordre: 1, nom: 1 })
     .lean();
+
+  if (categories.length === 0) {
+    await CategoryModel.insertMany(
+      DEFAULT_CATEGORIES.map((c) => tenantPayload(req, c)),
+      { ordered: false },
+    ).catch(() => {});
+    categories = await CategoryModel.find(tenantScope(req, { actif: true }))
+      .sort({ ordre: 1, nom: 1 })
+      .lean();
+  }
 
   /**
    * Comptage groupe en UNE seule requete d'agregation, plutot qu'un
@@ -207,13 +244,16 @@ const listCategories = asyncHandler(async (req, res) => {
   );
 });
 
-/** POST /categories — Creation d'une categorie. */
+/** POST /categories — Creation d'une categorie (insensible a la casse). */
 const createCategory = asyncHandler(async (req, res) => {
+  const nom = req.validated.body.nom;
   const existe = await CategoryModel.findOne(
-    tenantScope(req, { nom: req.validated.body.nom })
+    tenantScope(req, {
+      nom: { $regex: new RegExp(`^${escapeRegex(nom)}$`, "i") },
+    }),
   ).lean();
 
-  if (existe) throw AppError.conflict("Cette categorie existe deja");
+  if (existe) throw AppError.conflict("Cette catégorie existe déjà");
 
   const categorie = await CategoryModel.create(
     tenantPayload(req, req.validated.body)
@@ -222,6 +262,47 @@ const createCategory = asyncHandler(async (req, res) => {
   return success(res, categorie, 201);
 });
 
+/** GET /units — Liste des unites de mesure de la boutique. */
+const listUnits = asyncHandler(async (req, res) => {
+  let units = await UnitModel.find(tenantScope(req, { actif: true }))
+    .sort({ ordre: 1, nom: 1 })
+    .lean();
+
+  if (units.length === 0) {
+    await UnitModel.insertMany(
+      DEFAULT_UNITS.map((u) => tenantPayload(req, u)),
+      { ordered: false },
+    ).catch(() => {});
+    units = await UnitModel.find(tenantScope(req, { actif: true }))
+      .sort({ ordre: 1, nom: 1 })
+      .lean();
+  }
+
+  return success(res, units);
+});
+
+/** POST /units — Creation d'une unite de mesure (insensible a la casse). */
+const createUnit = asyncHandler(async (req, res) => {
+  const nom = req.validated.body.nom;
+  const existe = await UnitModel.findOne(
+    tenantScope(req, {
+      nom: { $regex: new RegExp(`^${escapeRegex(nom)}$`, "i") },
+    }),
+  ).lean();
+
+  if (existe) throw AppError.conflict("Cette unité existe déjà");
+
+  const unit = await UnitModel.create(tenantPayload(req, req.validated.body));
+  return success(res, unit, 201);
+});
+
 module.exports = {
-  getOne, findByBarcode, importBulk, exportAll, listCategories, createCategory,
+  getOne,
+  findByBarcode,
+  importBulk,
+  exportAll,
+  listCategories,
+  createCategory,
+  listUnits,
+  createUnit,
 };

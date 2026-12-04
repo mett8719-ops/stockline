@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { parseApiError } from "@/core/api/errors.js";
-import { useSaveProduct } from "../hooks.js";
+import {
+  useCreateCategory,
+  useCreateUnit,
+  useProductCategories,
+  useProductUnits,
+  useSaveProduct,
+} from "../hooks.js";
+import { findExistingLabel, normalizeLabel, validateLabel } from "../schemas.js";
+
+const OTHER_OPTION = "__other__";
 
 const fieldClassName =
   "h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
@@ -44,11 +53,13 @@ function getInitialValues(product) {
   return {
     nom: product?.nom || "",
     categorieNom: product?.categorieNom || "",
+    customCategorie: "",
     prixVente: product?.prixVente == null ? "" : String(product.prixVente),
     prixAchat: product?.prixAchat == null ? "" : String(product.prixAchat),
     stockInitial: "",
     seuilAlerte: product?.seuilAlerte == null ? "0" : String(product.seuilAlerte),
-    unite: product?.unite || "",
+    unite: product?.unite || "Pièce",
+    customUnite: "",
   };
 }
 
@@ -60,6 +71,11 @@ export default function ProductFormModal({
   const dialogRef = useRef(null);
   const isEditing = Boolean(product);
   const saveProduct = useSaveProduct();
+  const createCategory = useCreateCategory();
+  const createUnit = useCreateUnit();
+  const { data: categories = [] } = useProductCategories();
+  const { data: units = [] } = useProductUnits();
+
   const [values, setValues] = useState(() => getInitialValues(product));
   const [priceError, setPriceError] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -86,6 +102,12 @@ export default function ProductFormModal({
     setPriceError("");
     setSubmitError("");
 
+    const nomError = validateLabel(values.nom, "Le nom du produit", 150);
+    if (nomError) {
+      setSubmitError(nomError);
+      return;
+    }
+
     const prixVente = Number(values.prixVente);
     const prixAchat = Number(values.prixAchat);
 
@@ -94,16 +116,50 @@ export default function ProductFormModal({
       return;
     }
 
+    let resolvedCategory = values.categorieNom;
+    if (values.categorieNom === OTHER_OPTION) {
+      const catError = validateLabel(values.customCategorie, "La nouvelle catégorie", 60);
+      if (catError) {
+        setSubmitError(catError);
+        return;
+      }
+      const existingCat = findExistingLabel(categories, values.customCategorie);
+      if (existingCat) {
+        resolvedCategory = existingCat.nom;
+      } else {
+        const created = await createCategory.mutateAsync(normalizeLabel(values.customCategorie));
+        resolvedCategory = created?.nom ?? normalizeLabel(values.customCategorie);
+      }
+    }
+
+    let resolvedUnit = values.unite;
+    if (values.unite === OTHER_OPTION) {
+      const unitError = validateLabel(values.customUnite, "La nouvelle unité", 40);
+      if (unitError) {
+        setSubmitError(unitError);
+        return;
+      }
+      const existingUnit = findExistingLabel(units, values.customUnite);
+      if (existingUnit) {
+        resolvedUnit = existingUnit.nom;
+      } else {
+        const created = await createUnit.mutateAsync(normalizeLabel(values.customUnite));
+        resolvedUnit = created?.nom ?? normalizeLabel(values.customUnite);
+      }
+    } else if (!resolvedUnit) {
+      resolvedUnit = "Pièce";
+    }
+
     const payload = {
-      nom: values.nom.trim(),
+      nom: normalizeLabel(values.nom),
       prixVente,
       prixAchat,
       seuilAlerte: Number(values.seuilAlerte),
-      unite: values.unite.trim() || "piece",
+      unite: normalizeLabel(resolvedUnit),
     };
 
-    if (values.categorieNom.trim()) {
-      payload.categorieNom = values.categorieNom.trim();
+    if (resolvedCategory && resolvedCategory.trim()) {
+      payload.categorieNom = normalizeLabel(resolvedCategory);
     }
 
     if (!isEditing) {
@@ -127,17 +183,30 @@ export default function ProductFormModal({
     }
   }
 
+  const isBusy =
+    saveProduct.isPending || createCategory.isPending || createUnit.isPending;
+
+  const unitHasCurrent =
+    !values.unite ||
+    values.unite === OTHER_OPTION ||
+    units.some((u) => u.nom.toLowerCase() === values.unite.toLowerCase());
+
+  const categoryHasCurrent =
+    !values.categorieNom ||
+    values.categorieNom === OTHER_OPTION ||
+    categories.some((c) => c.nom.toLowerCase() === values.categorieNom.toLowerCase());
+
   return (
     <dialog
       aria-labelledby="product-form-title"
       aria-modal="true"
       className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-y-auto border-0 bg-transparent p-0 backdrop:bg-slate-950/50"
       onClick={(event) => {
-        if (event.target === dialogRef.current && !saveProduct.isPending) onClose();
+        if (event.target === dialogRef.current && !isBusy) onClose();
       }}
       onCancel={(event) => {
         event.preventDefault();
-        if (!saveProduct.isPending) onClose();
+        if (!isBusy) onClose();
       }}
       ref={dialogRef}
     >
@@ -150,7 +219,7 @@ export default function ProductFormModal({
             <button
               aria-label="Fermer la fenêtre"
               className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-300 disabled:opacity-50"
-              disabled={saveProduct.isPending}
+              disabled={isBusy}
               onClick={onClose}
               type="button"
             >
@@ -179,14 +248,42 @@ export default function ProductFormModal({
                 required
                 value={values.nom}
               />
-              <ProductField
-                id="product-category"
-                label="Catégorie"
-                maxLength={60}
-                onChange={(event) => updateField("categorieNom", event.target.value)}
-                placeholder="ex : Céréales"
-                value={values.categorieNom}
-              />
+
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="product-category">
+                  Catégorie
+                </label>
+                <select
+                  className={fieldClassName}
+                  id="product-category"
+                  onChange={(event) => updateField("categorieNom", event.target.value)}
+                  value={values.categorieNom}
+                >
+                  <option value="">Sélectionner une catégorie…</option>
+                  {!categoryHasCurrent && (
+                    <option value={values.categorieNom}>{values.categorieNom}</option>
+                  )}
+                  {categories.map((cat) => (
+                    <option key={cat._id ?? cat.id ?? cat.nom} value={cat.nom}>
+                      {cat.nom}
+                    </option>
+                  ))}
+                  <option value={OTHER_OPTION}>Autre (ajouter une catégorie)…</option>
+                </select>
+                {values.categorieNom === OTHER_OPTION && (
+                  <input
+                    aria-label="Nouvelle catégorie"
+                    className={`${fieldClassName} mt-2`}
+                    maxLength={60}
+                    onChange={(event) => updateField("customCategorie", event.target.value)}
+                    placeholder="Saisir la nouvelle catégorie (ex : Épices)"
+                    required
+                    type="text"
+                    value={values.customCategorie}
+                  />
+                )}
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <ProductField
                   id="product-sale-price"
@@ -249,21 +346,46 @@ export default function ProductFormModal({
                   type="number"
                   value={values.seuilAlerte}
                 />
-                <ProductField
-                  id="product-unit"
-                  label="Unité"
-                  maxLength={20}
-                  onChange={(event) => updateField("unite", event.target.value)}
-                  placeholder="ex : sac, kg, litre, pièce"
-                  value={values.unite}
-                />
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-slate-700" htmlFor="product-unit">
+                    Unité
+                  </label>
+                  <select
+                    className={fieldClassName}
+                    id="product-unit"
+                    onChange={(event) => updateField("unite", event.target.value)}
+                    value={values.unite}
+                  >
+                    {!unitHasCurrent && (
+                      <option value={values.unite}>{values.unite}</option>
+                    )}
+                    {units.map((u) => (
+                      <option key={u._id ?? u.id ?? u.nom} value={u.nom}>
+                        {u.nom}
+                      </option>
+                    ))}
+                    <option value={OTHER_OPTION}>Autre (ajouter une unité)…</option>
+                  </select>
+                  {values.unite === OTHER_OPTION && (
+                    <input
+                      aria-label="Nouvelle unité"
+                      className={`${fieldClassName} mt-2`}
+                      maxLength={40}
+                      onChange={(event) => updateField("customUnite", event.target.value)}
+                      placeholder="Saisir la nouvelle unité (ex : Bidon 20L)"
+                      required
+                      type="text"
+                      value={values.customUnite}
+                    />
+                  )}
+                </div>
               </div>
             </div>
 
             <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
               <button
                 className="h-11 rounded-lg border border-slate-200 px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-32"
-                disabled={saveProduct.isPending}
+                disabled={isBusy}
                 onClick={onClose}
                 type="button"
               >
@@ -271,10 +393,10 @@ export default function ProductFormModal({
               </button>
               <button
                 className="h-11 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-300 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-40"
-                disabled={saveProduct.isPending}
+                disabled={isBusy}
                 type="submit"
               >
-                {saveProduct.isPending
+                {isBusy
                   ? "Enregistrement…"
                   : isEditing
                     ? "Enregistrer"

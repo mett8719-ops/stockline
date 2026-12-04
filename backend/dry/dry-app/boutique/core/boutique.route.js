@@ -17,7 +17,7 @@ const { authenticate } = require("../../../core/authenticate");
 const { shopOnly, blockIfPasswordChangeRequired } = require("../../../core/authorize");
 const { apiLimiter } = require("../../../core/rate-limit");
 
-const { router: productRoute, categoryRouter } =
+const { router: productRoute, categoryRouter, unitRouter } =
   require("../features/product/routes/product.route");
 const stockRoute = require("../features/stock/routes/stock.route");
 const customerRoute = require("../features/customer/routes/customer.route");
@@ -42,6 +42,7 @@ router.use(authenticate, apiLimiter, shopOnly, blockIfPasswordChangeRequired);
 // ── Catalogue et stock ────────────────────────────────────────────────
 router.use("/products", productRoute);
 router.use("/categories", categoryRouter);
+router.use("/units", unitRouter);
 router.use("/stock", stockRoute);
 router.use("/inventories", inventoryRoute);
 

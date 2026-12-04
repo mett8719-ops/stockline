@@ -12,17 +12,32 @@ const {
 } = require("../../../../../core/common-schemas");
 const { registerSchema } = require("../../../../../core/openapi");
 
+const LABEL_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9\s'()\-/.,]*$/;
+
+function normalizeLabel(value) {
+  const cleaned = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (!cleaned) return cleaned;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+const validatedLabel = (maxLen, labelName = "Ce champ") =>
+  safeText(maxLen)
+    .refine((v) => LABEL_REGEX.test(v), {
+      message: `${labelName} contient des caractères non autorisés.`,
+    })
+    .transform(normalizeLabel);
+
 const createProductSchema = z
   .object({
-    nom: safeText(150).openapi({ example: "Riz local 25kg" }),
+    nom: validatedLabel(150, "Le nom du produit").openapi({ example: "Riz local 25kg" }),
     sku: z.string().trim().toUpperCase().max(40).optional(),
     codeBarre: z.string().trim().max(60).optional(),
 
     // Soit un identifiant existant, soit un nom (la categorie sera creee)
     categorieId: objectId.optional(),
-    categorieNom: safeText(60).optional(),
+    categorieNom: validatedLabel(60, "La catégorie").optional(),
 
-    unite: safeText(20).default("piece").openapi({ example: "sac" }),
+    unite: validatedLabel(40, "L'unité").default("Pièce").openapi({ example: "Sac" }),
 
     prixAchat: money.openapi({ example: 12000 }),
     prixVente: money.openapi({ example: 15000 }),
@@ -52,12 +67,12 @@ const createProductSchema = z
 /** Mise a jour : tous les champs optionnels, sans le stock. */
 const updateProductSchema = z
   .object({
-    nom: safeText(150).optional(),
+    nom: validatedLabel(150, "Le nom du produit").optional(),
     sku: z.string().trim().toUpperCase().max(40).optional(),
     codeBarre: z.string().trim().max(60).optional(),
     categorieId: objectId.optional(),
-    categorieNom: safeText(60).optional(),
-    unite: safeText(20).optional(),
+    categorieNom: validatedLabel(60, "La catégorie").optional(),
+    unite: validatedLabel(40, "L'unité").optional(),
     prixAchat: money.optional(),
     prixVente: money.optional(),
     tauxTva: z.coerce.number().min(0).max(100).optional(),
@@ -103,11 +118,18 @@ const importProductsSchema = z
 /** Creation d'une categorie. */
 const createCategorySchema = z
   .object({
-    nom: safeText(60).openapi({ example: "Cereales" }),
+    nom: validatedLabel(60, "Le nom de la catégorie").openapi({ example: "Céréales" }),
     couleur: z.string().max(20).optional(),
     ordre: z.coerce.number().int().optional(),
   })
   .openapi("CreateCategory");
+
+const createUnitSchema = z
+  .object({
+    nom: validatedLabel(40, "Le nom de l'unité").openapi({ example: "Kilogramme (kg)" }),
+    ordre: z.coerce.number().int().optional(),
+  })
+  .openapi("CreateUnit");
 
 const productResponse = registerSchema(
   "Product",
@@ -130,5 +152,6 @@ module.exports = {
   listProductsQuerySchema,
   importProductsSchema,
   createCategorySchema,
+  createUnitSchema,
   productResponse,
 };

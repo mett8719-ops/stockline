@@ -26,6 +26,21 @@ export async function fetchCategories({ signal } = {}) {
   return data.data;
 }
 
+export async function createCategory(nom) {
+  const { data } = await apiClient.post("/categories", { nom });
+  return data.data;
+}
+
+export async function fetchUnits({ signal } = {}) {
+  const { data } = await apiClient.get("/units", { signal });
+  return data.data;
+}
+
+export async function createUnit(nom) {
+  const { data } = await apiClient.post("/units", { nom });
+  return data.data;
+}
+
 export async function deactivateProduct(productId) {
   const { data } = await apiClient.delete(`/products/${productId}`);
   return data.data;

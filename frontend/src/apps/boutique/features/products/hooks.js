@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { authStore } from "@/core/store/authStore.js";
 import {
+  createCategory,
   createProduct,
+  createUnit,
   deactivateProduct,
   fetchCategories,
   fetchProducts,
+  fetchUnits,
   importProducts,
   updateProduct,
 } from "./api.js";
@@ -13,6 +16,7 @@ const productKeys = {
   all: ["products"],
   list: (filters) => [...productKeys.all, filters],
   categories: ["categories"],
+  units: ["units"],
 };
 
 export function useProducts(filters, { enabled = true } = {}) {
@@ -28,6 +32,33 @@ export function useProductCategories() {
   return useQuery({
     queryKey: productKeys.categories,
     queryFn: fetchCategories,
+  });
+}
+
+export function useProductUnits() {
+  return useQuery({
+    queryKey: productKeys.units,
+    queryFn: fetchUnits,
+  });
+}
+
+export function useCreateCategory() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createCategory,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: productKeys.categories });
+    },
+  });
+}
+
+export function useCreateUnit() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createUnit,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: productKeys.units });
+    },
   });
 }
 

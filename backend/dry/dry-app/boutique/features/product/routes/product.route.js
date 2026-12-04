@@ -141,4 +141,23 @@ registerRoute({
   responses: { 201: S.productResponse },
 });
 
-module.exports = { router, categoryRouter };
+// ══ ROUTEUR UNITES (memes permissions) ════════════════════════════════
+const unitRouter = express.Router();
+unitRouter.use(requirePermission(PERMISSIONS.PRODUCTS));
+
+unitRouter.get("/", misc.listUnits);
+registerRoute({
+  method: "get", path: "/units", tags: ["Produits"], permissions: ["products"],
+  summary: "Lister les unites de mesure de la boutique",
+  responses: { 200: S.productResponse },
+});
+
+unitRouter.post("/", validate({ body: S.createUnitSchema }), misc.createUnit);
+registerRoute({
+  method: "post", path: "/units", tags: ["Produits"], permissions: ["products"],
+  summary: "Creer une unite de mesure",
+  request: { body: S.createUnitSchema },
+  responses: { 201: S.productResponse },
+});
+
+module.exports = { router, categoryRouter, unitRouter };

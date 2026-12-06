@@ -1,5 +1,5 @@
-import { Camera, CameraOff, History, Search, ShoppingCart, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, CameraOff, Search, ShoppingCart, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { parseApiError } from "@/core/api/errors.js";
 import { findProductByBarcode, supportsCameraScanning } from "../services/scanner.js";
@@ -66,20 +66,6 @@ export default function MobilePosPage() {
     submitSale,
   } = usePosCart();
 
-  const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return products.filter((product) => {
-      const matchesCategory = activeCategory === "Tous" || product.category === activeCategory;
-      const matchesQuery =
-        normalizedQuery.length === 0 ||
-        product.name.toLowerCase().includes(normalizedQuery) ||
-        product.category.toLowerCase().includes(normalizedQuery) ||
-        product.barcode.includes(normalizedQuery);
-
-      return matchesCategory && matchesQuery;
-    });
-  }, [activeCategory, query]);
-
   function handleAddByCode(rawCode) {
     const product = findProductByBarcode(products, rawCode);
 
@@ -91,6 +77,12 @@ export default function MobilePosPage() {
     addItem(product);
     setScanMessage(`${product.name} ajouté au panier.`);
   }
+
+  const handleAddByCodeRef = useRef(handleAddByCode);
+
+  useEffect(() => {
+    handleAddByCodeRef.current = handleAddByCode;
+  });
 
   useEffect(() => {
     if (!scannerOpen || !supportsCameraScanning() || !videoRef.current) {
@@ -136,7 +128,7 @@ export default function MobilePosPage() {
 
             if (detected && detected.rawValue !== lastScannedRef.current) {
               lastScannedRef.current = detected.rawValue;
-              handleAddByCode(detected.rawValue);
+              handleAddByCodeRef.current(detected.rawValue);
             }
           } catch {
             // Le capteur ne détecte pas encore de code ; on retente au tour suivant.

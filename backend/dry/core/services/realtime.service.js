@@ -57,14 +57,21 @@ function initRealtime(httpServer) {
     if (shopId) socket.join(`shop:${shopId}`);
     if (PLATFORM_ROLE_LIST.includes(role)) socket.join("platform");
 
-    // Rejoindre une conversation : double verification (boutique + participant)
+    // Rejoindre une conversation : staff plateforme sur support, ou verification boutique + participant
     socket.on("conversation:join", async (conversationId) => {
+      if (!conversationId) return;
       const ConversationModel = require("../../dry-app/shared/features/messaging/model/conversation.model");
       const conv = await ConversationModel.findById(conversationId)
-        .select("shopId participants")
+        .select("shopId participants type")
         .lean();
 
       if (!conv) return;
+
+      const isPlatformStaff = PLATFORM_ROLE_LIST.includes(role);
+      if (isPlatformStaff && conv.type === "support") {
+        socket.join(`conversation:${conversationId}`);
+        return;
+      }
 
       const memeBoutique = !conv.shopId || String(conv.shopId) === String(shopId);
       const estParticipant = conv.participants?.some(

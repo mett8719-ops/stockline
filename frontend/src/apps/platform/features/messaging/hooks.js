@@ -1,4 +1,7 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/core/hooks/useAuth.js";
+import { getSocket } from "@/core/socket.js";
 import {
   fetchConversationMessages,
   fetchConversations,
@@ -37,4 +40,52 @@ export function useSendMessage() {
       });
     },
   });
+}
+
+export function usePlatformConversationRealtime(conversationId) {
+  const { accessToken } = useAuth();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!accessToken || !conversationId) return undefined;
+    const socket = getSocket();
+    if (!socket) return undefined;
+
+    const joinConversation = () => {
+      socket.emit("conversation:join", conversationId);
+      void queryClient.invalidateQueries({
+        queryKey: ["platform", "messaging", "messages", conversationId],
+      });
+    };
+
+    const handleMessage = (message) => {
+      if (String(message?.conversationId) !== String(conversationId)) return;
+      void Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["platform", "messaging", "messages", conversationId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ["platform", "messaging", "conversations"],
+        }),
+      ]);
+    };
+
+    const handleConversationUpdate = (update) => {
+      if (String(update?.conversationId) !== String(conversationId)) return;
+      void queryClient.invalidateQueries({
+        queryKey: ["platform", "messaging", "conversations"],
+      });
+    };
+
+    socket.on("connect", joinConversation);
+    socket.on("message:new", handleMessage);
+    socket.on("conversation:updated", handleConversationUpdate);
+    if (socket.connected) joinConversation();
+
+    return () => {
+      socket.off("connect", joinConversation);
+      socket.off("message:new", handleMessage);
+      socket.off("conversation:updated", handleConversationUpdate);
+    };
+  }, [accessToken, conversationId, queryClient]);
 }

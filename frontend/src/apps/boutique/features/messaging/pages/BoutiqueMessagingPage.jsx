@@ -9,6 +9,7 @@ import {
   QUICK_REACTIONS,
 } from "@/apps/platform/features/messaging/schemas.js";
 import {
+  useBoutiqueConversationRealtime,
   useBoutiqueConversations,
   useBoutiqueMessages,
   useCreateBoutiqueConversation,
@@ -341,6 +342,7 @@ export default function BoutiqueMessagingPage() {
     filteredConversations.find((c) => (c._id ?? c.id) === activeId) ?? null;
 
   const { data: msgData, isLoading: loadingMsgs } = useBoutiqueMessages(activeId);
+  useBoutiqueConversationRealtime(activeId);
   const sendMutation = useSendBoutiqueMessage();
 
   const messages = useMemo(() => {

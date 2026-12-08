@@ -3,6 +3,7 @@ import { Reply, Search, Send, Shield, SmilePlus, X } from "lucide-react";
 import {
   useConversationMessages,
   useConversations,
+  usePlatformConversationRealtime,
   useSendMessage,
 } from "../hooks.js";
 import {
@@ -207,6 +208,7 @@ export default function MessagingPage() {
     filteredConversations.find((c) => (c._id ?? c.id) === activeId) ?? null;
 
   const { data: msgData, isLoading: loadingMsgs } = useConversationMessages(activeId);
+  usePlatformConversationRealtime(activeId);
   const sendMutation = useSendMessage();
 
   const messages = useMemo(() => {

@@ -2,7 +2,7 @@ const asyncHandler = require("../../../../../core/async-handler");
 const AppError = require("../../../../../core/app-error");
 const { success } = require("../../../../../core/response");
 const { recordAudit } = require("../../../../../core/audit");
-const ShopModel = require("../../../platform/features/shop/model/shop.model");
+const ShopModel = require("../../../../platform/features/shop/model/shop.model");
 
 /**
  * Formate les donnees d'une boutique pour la reponse API des parametres.

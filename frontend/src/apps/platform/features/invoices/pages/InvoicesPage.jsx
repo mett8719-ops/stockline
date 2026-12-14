@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Download, FileText, Filter, Mail, Printer, Search } from "lucide-react";
+import { Download, FileText, Filter, Mail, Printer, Search, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPlatformPlans } from "@/apps/platform/features/shared/api.js";
 import { useInvoices, useRemindInvoice } from "../hooks.js";
@@ -27,6 +27,7 @@ export default function InvoicesPage() {
   const [periodMonth, setPeriodMonth] = useState("");
   const [page, setPage] = useState(1);
   const [feedback, setFeedback] = useState(null);
+  const [previewInvoice, setPreviewInvoice] = useState(null);
 
   const dateRange = useMemo(() => {
     if (!periodMonth) return {};
@@ -299,8 +300,8 @@ export default function InvoicesPage() {
                           )}
                           <button
                             type="button"
-                            title="Aperçu"
-                            onClick={() => window.print()}
+                            title="Aperçu de la facture"
+                            onClick={() => setPreviewInvoice(inv)}
                             className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700"
                           >
                             <FileText className="h-4 w-4" />
@@ -350,6 +351,108 @@ export default function InvoicesPage() {
           </div>
         )}
       </div>
+
+      {/* Invoice Preview Modal (FAC-06 / FAC-07) */}
+      {previewInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-xl rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 className="text-base font-bold text-slate-900">
+                Aperçu facture {previewInvoice.numero ?? ""}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setPreviewInvoice(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="space-y-5 p-6">
+              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                <div>
+                  <p className="text-lg font-bold text-platform-700">Stockline Africa</p>
+                  <p className="text-xs text-slate-500">Facturation SaaS &amp; Abonnements</p>
+                </div>
+                <span
+                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                    getInvoiceStatusMeta(previewInvoice.statut).cls
+                  }`}
+                >
+                  {getInvoiceStatusMeta(previewInvoice.statut).label}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <p className="text-xs text-slate-400">Facturé à</p>
+                  <p className="font-semibold text-slate-900">
+                    {previewInvoice.shopNom ?? previewInvoice.boutique?.nom ?? "—"}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-slate-400">Échéance</p>
+                  <p className="font-medium text-slate-800">
+                    {formatInvoiceDate(previewInvoice.dateEcheance)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs text-slate-500">
+                    <tr>
+                      <th className="px-4 py-2.5">Description</th>
+                      <th className="px-4 py-2.5">Période</th>
+                      <th className="px-4 py-2.5 text-right">Montant</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-t border-slate-100">
+                      <td className="px-4 py-3 font-medium text-slate-800">
+                        Abonnement Plan {previewInvoice.planNom ?? previewInvoice.plan?.nom ?? "Standard"}
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
+                        {previewInvoice.periode ?? formatPeriodLabel(previewInvoice.dateEmission)}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                        {formatCdf(previewInvoice.montant)}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
+                <span className="text-sm font-medium text-slate-500">Total à payer</span>
+                <span className="text-xl font-bold text-slate-900">
+                  {formatCdf(previewInvoice.montant)}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Printer className="h-4 w-4" />
+                Imprimer
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-lg bg-platform-600 px-4 py-2 text-sm font-medium text-white hover:bg-platform-700"
+              >
+                <Download className="h-4 w-4" />
+                PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

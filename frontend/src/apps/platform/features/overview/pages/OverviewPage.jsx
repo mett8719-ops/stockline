@@ -124,7 +124,7 @@ export default function OverviewPage() {
 
   const planColors = { Starter: "#6366f1", Pro: "#8b5cf6", Enterprise: "#a78bfa" };
 
-  // date/time for subtitle & fallback activity initialized once to keep render pure
+  // date/time for subtitle initialized once to keep render pure
   const [dateFormatted] = useState(() => {
     const label = new Date().toLocaleDateString("fr-FR", {
       weekday: "long",
@@ -133,17 +133,6 @@ export default function OverviewPage() {
       year: "numeric",
     });
     return label.charAt(0).toUpperCase() + label.slice(1);
-  });
-
-  const [fallbackActivities] = useState(() => {
-    const now = Date.now();
-    return [
-      { action: "signup.pending", message: "Nouvelle demande : Superette Mama Grace, Kinshasa", createdAt: new Date(now - 12 * 60000).toISOString() },
-      { action: "billing.paid", message: "Paiement reçu : Boutique Centrale — 45 000 CDF (Pro)", createdAt: new Date(now - 60 * 60000).toISOString() },
-      { action: "signup.pending", message: "Nouvelle demande : Dépôt Lelo, Lubumbashi", createdAt: new Date(now - 2 * 3600000).toISOString() },
-      { action: "shop.suspended", message: "Compte suspendu : Épicerie Kasongo (retard 45 jours)", createdAt: new Date(now - 3 * 3600000).toISOString() },
-      { action: "billing.paid", message: "Paiement reçu : Pharmacie Vie & Santé — 15 000 CDF (Starter)", createdAt: new Date(now - 4 * 3600000).toISOString() },
-    ];
   });
 
   if (isError) {
@@ -180,31 +169,31 @@ export default function OverviewPage() {
           <KpiCard
             icon={Store}
             label="Boutiques actives"
-            value={(kpis.boutiquesActives ?? 1248).toLocaleString("fr-FR")}
-            sub="+14 ce mois"
+            value={(kpis.boutiquesActives ?? 0).toLocaleString("fr-FR")}
+            sub={kpis.nouvellesCeMois ? `+${kpis.nouvellesCeMois} ce mois` : undefined}
             color="purple"
           />
           <KpiCard
             icon={CreditCard}
             label="MRR (CDF)"
-            value={(kpis.mrr ?? 7_100_000).toLocaleString("fr-FR")}
-            sub="+12,9% vs mois dernier"
+            value={(kpis.mrr ?? 0).toLocaleString("fr-FR")}
+            sub={kpis.evolutionMrrPourcent != null ? `${kpis.evolutionMrrPourcent >= 0 ? "+" : ""}${kpis.evolutionMrrPourcent}% vs mois dernier` : undefined}
             color="blue"
           />
           <KpiCard
             icon={Users}
             label="Utilisateurs actifs 30j"
-            value={(kpis.utilisateursActifs30j ?? 3847).toLocaleString("fr-FR")}
-            sub="+6% vs mois dernier"
+            value={(kpis.utilisateursActifs30j ?? 0).toLocaleString("fr-FR")}
+            sub={kpis.evolutionUtilisateurs != null ? `+${kpis.evolutionUtilisateurs}% vs mois dernier` : undefined}
             color="green"
           />
           <KpiCard
             icon={AlertTriangle}
             label="Comptes en retard"
-            value={kpis.comptesEnRetard ?? 23}
-            sub="↑ 3 depuis hier"
+            value={kpis.comptesEnRetard ?? 0}
+            sub={kpis.retardVariation ? `${kpis.retardVariation} depuis hier` : undefined}
             color="red"
-            danger
+            danger={(kpis.comptesEnRetard ?? 0) > 0}
           />
         </div>
       )}
@@ -268,21 +257,9 @@ export default function OverviewPage() {
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-10" />)}
             </div>
           ) : repartition.length === 0 ? (
-            <div className="space-y-4">
-              {[
-                { nom: "Starter", count: 820, color: "#6366f1" },
-                { nom: "Pro", count: 348, color: "#8b5cf6" },
-                { nom: "Enterprise", count: 80, color: "#a78bfa" },
-              ].map((p) => (
-                <PlanBar
-                  key={p.nom}
-                  name={p.nom}
-                  count={p.count}
-                  total={1248}
-                  color={p.color}
-                />
-              ))}
-            </div>
+            <p className="py-8 text-center text-sm text-gray-400">
+              Aucune boutique répartie par plan pour le moment.
+            </p>
           ) : (
             <div className="space-y-1">
               {repartition.map((p) => (
@@ -305,12 +282,22 @@ export default function OverviewPage() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
           <h2 className="font-semibold text-gray-800 mb-4">Actions rapides</h2>
           <a
+            href="/platform/signup-requests"
+            className="flex items-center justify-between py-3 border-b border-gray-50 hover:bg-gray-50 rounded-lg px-2 -mx-2 transition"
+          >
+            <span className="text-sm text-gray-700">Demandes en attente</span>
+            <span className="flex items-center gap-1 font-semibold text-purple-600">
+              {actionsRapides.demandesEnAttente ?? 0}
+              <ArrowUpRight size={14} />
+            </span>
+          </a>
+          <a
             href="/platform/shops?filtre=retard"
             className="flex items-center justify-between py-3 border-b border-gray-50 hover:bg-gray-50 rounded-lg px-2 -mx-2 transition"
           >
             <span className="text-sm text-gray-700">Comptes en retard</span>
             <span className="flex items-center gap-1 font-semibold text-red-500">
-              {actionsRapides.comptesEnRetard ?? 23}
+              {actionsRapides.comptesEnRetard ?? 0}
               <ArrowUpRight size={14} />
             </span>
           </a>
@@ -320,7 +307,7 @@ export default function OverviewPage() {
           >
             <span className="text-sm text-gray-700">Support ouvert</span>
             <span className="flex items-center gap-1 font-semibold text-orange-500">
-              {actionsRapides.supportOuvert ?? 2}
+              {actionsRapides.supportOuvert ?? 0}
               <ArrowUpRight size={14} />
             </span>
           </a>
@@ -334,8 +321,9 @@ export default function OverviewPage() {
               {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10" />)}
             </div>
           ) : activiteRecente.length === 0 ? (
-            /* Placeholder data matching mockup */
-            fallbackActivities.map((item, i) => <ActivityItem key={i} item={item} />)
+            <p className="py-8 text-center text-sm text-gray-400">
+              Aucune activité récente enregistrée.
+            </p>
           ) : (
             activiteRecente.slice(0, 8).map((item, i) => (
               <ActivityItem key={i} item={item} />

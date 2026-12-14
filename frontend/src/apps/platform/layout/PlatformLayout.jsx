@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
+import { useOverview } from "@/apps/platform/features/overview/hooks.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
 
 const navigation = [
@@ -57,7 +58,7 @@ function getInitials(name) {
   );
 }
 
-function PlatformSidebar({ user, onNavigate, onLogout }) {
+function PlatformSidebar({ user, badges = {}, onNavigate, onLogout }) {
   return (
     <>
       <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
@@ -87,7 +88,12 @@ function PlatformSidebar({ user, onNavigate, onLogout }) {
                 }
               >
                 <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
-                <span className="min-w-0">{label}</span>
+                <span className="min-w-0 flex-1">{label}</span>
+                {badges[path] > 0 && (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">
+                    {badges[path] > 99 ? "99+" : badges[path]}
+                  </span>
+                )}
               </NavLink>
             </li>
           ))}
@@ -131,6 +137,12 @@ function PlatformSidebar({ user, onNavigate, onLogout }) {
 export default function PlatformLayout({ children }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { data: overviewData } = useOverview();
+  const actionsRapides = overviewData?.actionsRapides ?? overviewData?.data?.actionsRapides ?? {};
+  const sidebarBadges = {
+    "/platform/signup-requests": Number(actionsRapides.demandesEnAttente ?? 0),
+    "/platform/tickets": Number(actionsRapides.supportOuvert ?? 0),
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const [dateLabel] = useState(() => {
@@ -179,6 +191,7 @@ export default function PlatformLayout({ children }) {
           </button>
         </div>
         <PlatformSidebar
+          badges={sidebarBadges}
           onLogout={handleLogout}
           onNavigate={() => setIsMenuOpen(false)}
           user={user}

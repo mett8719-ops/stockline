@@ -46,36 +46,6 @@ function ModuleTooltip({ active, payload, label }) {
   );
 }
 
-// ─── Fallback static data matching mockup ────────────────────────────────────
-const FALLBACK_GROWTH = [
-  { mois: "Jul", nouvelles: 120, totalActifs: 740 },
-  { mois: "Aoû", nouvelles: 110, totalActifs: 820 },
-  { mois: "Sep", nouvelles: 130, totalActifs: 920 },
-  { mois: "Oct", nouvelles: 100, totalActifs: 1010 },
-  { mois: "Nov", nouvelles: 115, totalActifs: 1100 },
-  { mois: "Déc", nouvelles: 125, totalActifs: 1200 },
-  { mois: "Jan", nouvelles: 140, totalActifs: 1340 },
-];
-
-const FALLBACK_MODULES = [
-  { _id: "Vente / Caisse (POS)", sessions: 98400 },
-  { _id: "Gestion des produits", sessions: 76200 },
-  { _id: "Stock & Mouvements", sessions: 61800 },
-  { _id: "Tableau de bord", sessions: 58700 },
-  { _id: "Clients & Créances", sessions: 43200 },
-  { _id: "Trésorerie", sessions: 38900 },
-  { _id: "Fournisseurs", sessions: 29400 },
-  { _id: "Paramètres", sessions: 24100 },
-  { _id: "Utilisateurs & Droits", sessions: 18700 },
-  { _id: "Inventaire", sessions: 15300 },
-];
-
-const FALLBACK_ADOPTION = [
-  { plan: "Starter", Clients: 65, "POS/Caisse": 90, Stock: 72, Trésorerie: 20 },
-  { plan: "Pro", Clients: 82, "POS/Caisse": 95, Stock: 88, Trésorerie: 60 },
-  { plan: "Enterprise", Clients: 95, "POS/Caisse": 98, Stock: 94, Trésorerie: 85 },
-];
-
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function AnalyticsPage() {
   const [jours, setJours] = useState(30);
@@ -83,17 +53,17 @@ export default function AnalyticsPage() {
 
   const growthData = useMemo(() => {
     const raw = data?.croissanceTenants;
-    return raw?.length ? formatTenantGrowth(raw) : FALLBACK_GROWTH;
+    return raw?.length ? formatTenantGrowth(raw) : [];
   }, [data?.croissanceTenants]);
 
   const modulesData = useMemo(() => {
     const raw = data?.modulesLesPlusUtilises;
-    return raw?.length ? raw : FALLBACK_MODULES;
+    return raw?.length ? raw : [];
   }, [data?.modulesLesPlusUtilises]);
 
   const adoptionData = useMemo(() => {
     const raw = data?.adoptionParPlan;
-    return raw?.length ? raw : FALLBACK_ADOPTION;
+    return raw?.length ? raw : [];
   }, [data?.adoptionParPlan]);
 
   return (
@@ -129,6 +99,10 @@ export default function AnalyticsPage() {
         </div>
         {isLoading ? (
           <Skeleton className="h-56" />
+        ) : growthData.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-400">
+            Aucune donnée de croissance disponible pour le moment.
+          </p>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
             <LineChart data={growthData} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
@@ -203,6 +177,10 @@ export default function AnalyticsPage() {
         </div>
         {isLoading ? (
           <Skeleton className="h-72" />
+        ) : modulesData.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-400">
+            Aucune session enregistrée sur les {jours} derniers jours.
+          </p>
         ) : (
           <ResponsiveContainer width="100%" height={Math.max(300, modulesData.length * 36)}>
             <BarChart
@@ -249,6 +227,10 @@ export default function AnalyticsPage() {
         </div>
         {isLoading ? (
           <Skeleton className="h-64" />
+        ) : adoptionData.length === 0 ? (
+          <p className="py-10 text-center text-sm text-gray-400">
+            Aucune donnée d&apos;adoption par plan disponible.
+          </p>
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart

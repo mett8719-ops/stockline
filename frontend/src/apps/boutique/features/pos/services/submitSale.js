@@ -1,59 +1,31 @@
-function toMoney(value) {
-  const numeric = Number(value ?? 0);
-  return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
+import { resolvePayments, toMoney } from "./payments.js";
+
+function newOperationId() {
+  return globalThis.crypto?.randomUUID?.() ?? `op-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function sortPaymentModes(paymentBreakdown = {}) {
-  return Object.entries({
-    especes: toMoney(paymentBreakdown.especes),
-    mobile_money: toMoney(paymentBreakdown.mobile_money),
-    carte: toMoney(paymentBreakdown.carte),
-    credit: toMoney(paymentBreakdown.credit),
-  }).filter(([, amount]) => amount > 0);
-}
-
-export function getPaymentEntries({ selectedPayment, paymentBreakdown = {}, total = 0, paymentAmount = 0 }) {
-  const saleTotal = toMoney(total);
-
-  if (selectedPayment === "mixed") {
-    return sortPaymentModes(paymentBreakdown).map(([mode, amount]) => ({
-      mode,
-      montant: amount,
-    }));
-  }
-
-  const normalizedMode =
-    selectedPayment === "mobile_money"
-      ? "mobile_money"
-      : selectedPayment === "credit"
-        ? "credit"
-        : "especes";
-
-  const amount =
-    selectedPayment === "credit"
-      ? saleTotal
-      : toMoney(paymentAmount || paymentBreakdown[normalizedMode] || saleTotal);
-
-  return [{ mode: normalizedMode, montant: amount }];
-}
-
-export function buildSalePayload(cartState = {}) {
+/**
+ * Construit le corps de `POST /sales`.
+ *
+ * `clientOperationId` doit être conservé par l'appelant entre deux tentatives
+ * d'une même vente : c'est ce qui permet au serveur de ne l'enregistrer qu'une
+ * seule fois si la réponse s'est perdue (coupure réseau, double clic).
+ */
+export function buildSalePayload(cartState = {}, { clientOperationId } = {}) {
   const items = Array.isArray(cartState.items) ? cartState.items : [];
   const total = toMoney(cartState.total);
   const customerName = (cartState.client ?? "").trim();
   const selectedPayment = cartState.selectedPayment ?? "especes";
-  const paymentBreakdown = cartState.paymentBreakdown ?? {};
-  const paymentAmount = toMoney(cartState.paymentAmount ?? 0);
 
-  const paiements = getPaymentEntries({
+  const { paiements, cashTendered, error } = resolvePayments({
     selectedPayment,
-    paymentBreakdown,
+    paymentBreakdown: cartState.paymentBreakdown ?? {},
     total,
-    paymentAmount,
   });
 
-  const montantPaye = paiements.reduce((sum, line) => sum + toMoney(line.montant), 0);
-  const montantRemis = Math.max(0, montantPaye - total);
+  if (error) {
+    throw new Error(error);
+  }
 
   return {
     lignes: items.map((item) => ({
@@ -62,45 +34,14 @@ export function buildSalePayload(cartState = {}) {
       prixUnitaire: toMoney(item?.price ?? 0),
       remise: 0,
     })),
-    clientId: null,
+    clientId: cartState.clientId || null,
     paiements,
     remiseGlobale: 0,
-    montantRemis,
-    notes: customerName ? `Client: ${customerName}` : undefined,
-    clientOperationId: crypto.randomUUID(),
+    montantRemis: cashTendered,
+    notes: !cartState.clientId && customerName ? `Client: ${customerName}` : undefined,
+    clientOperationId: clientOperationId ?? newOperationId(),
     dateVente: new Date().toISOString(),
   };
-}
-
-export function buildThermalReceipt(receipt = {}) {
-  const lines = Array.isArray(receipt.lignes) ? receipt.lignes : [];
-  const total = toMoney(receipt.montantTotal ?? 0);
-  const monnaie = toMoney(receipt.monnaieRendue ?? 0);
-  const paymentMode = receipt.modePaiement ?? "";
-  const reference = receipt.reference ?? "VTE";
-  const date = receipt.date ? new Date(receipt.date) : new Date();
-
-  const formattedDate = new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
-
-  const ticket = [
-    "STOCKLINE",
-    "Ticket de caisse",
-    `Ref: ${reference}`,
-    `Date: ${formattedDate}`,
-    "--------------------------------",
-    ...lines.map((line) => `${line.designation ?? "Produit"} x${line.quantite ?? 0} ${Number(line.total ?? 0).toLocaleString("fr-FR")} CDF`),
-    "--------------------------------",
-    `Total: ${total.toLocaleString("fr-FR")} CDF`,
-    `Monnaie: ${monnaie.toLocaleString("fr-FR")} CDF`,
-    `Paiement: ${paymentMode || "Caisse"}`,
-    "",
-    "Merci pour votre achat !",
-  ];
-
-  return ticket.join("\n");
 }
 
 export function getStockIssueNames(error) {
@@ -118,17 +59,15 @@ export function getStockIssueNames(error) {
   return [...new Set(names)];
 }
 
-export async function submitSaleToApi(cartState = {}) {
+export async function submitSaleToApi(cartState = {}, options = {}) {
   const { default: apiClient } = await import("../../../../../core/api/client.js");
-  const payload = buildSalePayload(cartState);
+  const payload = buildSalePayload(cartState, options);
   const response = await apiClient.post("/sales", payload);
-  const sale = response.data?.data?.vente ?? response.data?.vente ?? {};
-  const receipt = response.data?.data?.recu ?? response.data?.recu ?? buildThermalReceipt(sale);
+  const sale = response.data?.data?.vente ?? response.data?.vente;
 
-  return {
-    sale,
-    receipt,
-    payload,
-    raw: response.data,
-  };
+  if (!sale || typeof sale !== "object") {
+    throw new TypeError("La réponse du serveur ne contient pas la vente enregistrée.");
+  }
+
+  return { sale, payload, raw: response.data };
 }

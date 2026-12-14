@@ -10,7 +10,7 @@ const columns = [
 
 function escapeCsvValue(value) {
   const source = String(value ?? "");
-  const text = /^[\s]*[=+\-@]/.test(source) ? `'${source}` : source;
+  const text = typeof value !== "number" && /^[\s]*[=+\-@]/.test(source) ? `'${source}` : source;
   return `"${text.replaceAll('"', '""')}"`;
 }
 

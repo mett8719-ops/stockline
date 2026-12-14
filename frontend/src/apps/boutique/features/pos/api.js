@@ -1,4 +1,5 @@
 import apiClient from "@/core/api/client.js";
+import { normalizePosProduct } from "./services/catalog.js";
 import { validateSaleDetail, validateSalesListResponse } from "./schemas.js";
 
 const isSalePayload = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -29,4 +30,36 @@ export async function cancelSale(id, motif) {
   }
 
   return validateSaleDetail(salePayload);
+}
+
+const CATALOG_PAGE_SIZE = 100;
+const CATALOG_MAX_PAGES = 30;
+
+/**
+ * Charge tout le catalogue actif pour la caisse (pages de 100, plafonné à
+ * 3 000 produits). La recherche et les filtres se font ensuite en local pour
+ * rester instantanés pendant la vente.
+ */
+export async function fetchPosCatalog({ signal } = {}) {
+  const products = [];
+  let page = 1;
+  let totalPages = 1;
+
+  do {
+    const response = await apiClient.get("/products", {
+      params: { page, limit: CATALOG_PAGE_SIZE },
+      signal,
+    });
+    const rows = response.data?.data;
+
+    if (!Array.isArray(rows)) {
+      throw new TypeError("La réponse du catalogue produits est invalide.");
+    }
+
+    products.push(...rows.map(normalizePosProduct));
+    totalPages = Number(response.data?.meta?.totalPages ?? 1);
+    page += 1;
+  } while (page <= totalPages && page <= CATALOG_MAX_PAGES);
+
+  return products.filter((product) => product.id);
 }

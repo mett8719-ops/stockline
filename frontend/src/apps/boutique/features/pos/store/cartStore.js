@@ -1,18 +1,14 @@
 import { create } from "zustand";
 
-const initialPaymentBreakdown = {
-  especes: 0,
-  mobile_money: 0,
-  carte: 0,
-  credit: 0,
-};
+import { emptyPaymentBreakdown, resolvePayments, toMoney } from "../services/payments.js";
 
 const initialState = {
   items: [],
   selectedPayment: "especes",
   client: "",
+  clientId: null,
   paymentAmount: 0,
-  paymentBreakdown: { ...initialPaymentBreakdown },
+  paymentBreakdown: { ...emptyPaymentBreakdown },
   lastSale: null,
 };
 
@@ -20,9 +16,16 @@ function computeTotal(items) {
   return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 }
 
-function toMoney(value) {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? Math.max(0, numeric) : 0;
+function totalsFor(items) {
+  return {
+    items,
+    total: computeTotal(items),
+    count: items.reduce((sum, item) => sum + item.quantity, 0),
+  };
+}
+
+function sumBreakdown(breakdown) {
+  return Object.values(breakdown).reduce((sum, value) => sum + toMoney(value), 0);
 }
 
 const cartStore = create((set, get) => ({
@@ -30,108 +33,90 @@ const cartStore = create((set, get) => ({
   total: 0,
   count: 0,
 
+  // Changer de mode repart d'un règlement exact : les montants saisis pour un
+  // autre mode (ou pour un ancien total) ne doivent pas rester appliqués.
   setSelectedPayment: (selectedPayment) =>
-    set((state) => {
-      const fallbackValue = state.total || 0;
-      const nextBreakdown = { ...state.paymentBreakdown };
-
-      if (selectedPayment === "especes") {
-        nextBreakdown.especes = nextBreakdown.especes || fallbackValue;
-      }
-      if (selectedPayment === "mobile_money") {
-        nextBreakdown.mobile_money = nextBreakdown.mobile_money || fallbackValue;
-      }
-      if (selectedPayment === "credit") {
-        nextBreakdown.credit = nextBreakdown.credit || fallbackValue;
-      }
-
-      return {
-        selectedPayment,
-        paymentBreakdown: nextBreakdown,
-        paymentAmount: Object.values(nextBreakdown).reduce((sum, value) => sum + toMoney(value), 0),
-      };
+    set({
+      selectedPayment,
+      paymentBreakdown: { ...emptyPaymentBreakdown },
+      paymentAmount: 0,
     }),
 
-  setClient: (client) => set({ client }),
+  setClient: (client) => set({ client, clientId: null }),
+
+  setCustomer: (customer) =>
+    set(
+      customer
+        ? { client: customer.nom ?? "", clientId: customer.id ?? customer._id ?? null }
+        : { client: "", clientId: null },
+    ),
 
   setPaymentBreakdown: (paymentBreakdown) =>
     set((state) => {
       const nextBreakdown = {
-        ...initialPaymentBreakdown,
+        ...emptyPaymentBreakdown,
         ...state.paymentBreakdown,
         ...paymentBreakdown,
       };
 
       return {
         paymentBreakdown: nextBreakdown,
-        paymentAmount: Object.values(nextBreakdown).reduce((sum, value) => sum + toMoney(value), 0),
+        paymentAmount: sumBreakdown(nextBreakdown),
       };
     }),
 
   setPaymentAmount: (paymentAmount) =>
     set((state) => {
       const numericValue = toMoney(paymentAmount);
-      const nextBreakdown = {
-        ...state.paymentBreakdown,
-        [state.selectedPayment === "mobile_money" ? "mobile_money" : "especes"]: numericValue,
-      };
+      const key = state.selectedPayment === "mobile_money" ? "mobile_money" : "especes";
 
       return {
         paymentAmount: numericValue,
-        paymentBreakdown: nextBreakdown,
+        paymentBreakdown: { ...state.paymentBreakdown, [key]: numericValue },
       };
     }),
 
-  getPaymentTotal: () => {
-    const { paymentBreakdown } = get();
-    return Object.values(paymentBreakdown).reduce((sum, value) => sum + toMoney(value), 0);
+  getPayments: () => {
+    const { selectedPayment, paymentBreakdown, total } = get();
+    return resolvePayments({ selectedPayment, paymentBreakdown, total });
   },
 
-  getChange: () => {
-    const { total } = get();
-    const paid = get().getPaymentTotal();
-    return Math.max(0, paid - Number(total || 0));
-  },
+  getPaymentTotal: () => get().getPayments().paid,
+
+  getChange: () => get().getPayments().change,
 
   reset: () => set({ ...initialState, total: 0, count: 0 }),
 
   addItem: (product, quantity = 1) => {
-    const nextQuantity = Number(quantity);
-    const stock = Number(product?.stock ?? 0);
-
     if (!product || !product.id) {
       throw new Error("Produit invalide.");
     }
 
+    const nextQuantity = Number(quantity);
     if (!Number.isFinite(nextQuantity) || nextQuantity <= 0) {
       throw new Error("La quantité doit être supérieure à zéro.");
     }
 
-    const currentItems = get().items;
-    const existingItem = currentItems.find((item) => item.id === product.id);
-    const currentQuantity = existingItem?.quantity ?? 0;
-    const limitedQuantity = Math.min(nextQuantity, Math.max(0, stock - currentQuantity));
+    // Produit épuisé ou stock déjà entièrement dans le panier : on n'ajoute rien.
+    const stock = Number(product.stock ?? 0);
+    const existingItem = get().items.find((item) => item.id === product.id);
+    const addable = Math.min(nextQuantity, stock - (existingItem?.quantity ?? 0));
 
-    if (stock > 0 && limitedQuantity <= 0) {
-      return;
+    if (!(addable > 0)) {
+      return false;
     }
 
     set((state) => {
-      const currentItems = state.items;
-      const existingItem = currentItems.find((item) => item.id === product.id);
       const nextItems = existingItem
-        ? currentItems.map((item) =>
-            item.id === product.id
-              ? { ...item, quantity: Math.min(item.quantity + limitedQuantity, stock || item.quantity + limitedQuantity) }
-              : item,
+        ? state.items.map((item) =>
+            item.id === product.id ? { ...item, quantity: item.quantity + addable } : item,
           )
-        : [...currentItems, { ...product, quantity: limitedQuantity }];
+        : [...state.items, { ...product, quantity: addable }];
 
-      const total = computeTotal(nextItems);
-      const count = nextItems.reduce((sum, item) => sum + item.quantity, 0);
-
-      return { items: nextItems, total, count };
+      return totalsFor(nextItems);
     });
+
+    return true;
   },
 
   updateQuantity: (productId, quantity) => {
@@ -149,65 +134,53 @@ const cartStore = create((set, get) => ({
     const stock = Number(item.stock ?? 0);
     const boundedQuantity = stock > 0 ? Math.min(nextQuantity, stock) : nextQuantity;
 
-    set((state) => {
-      const nextItems = state.items
-        .map((entry) =>
+    set((state) =>
+      totalsFor(
+        state.items.map((entry) =>
           entry.id === productId ? { ...entry, quantity: boundedQuantity } : entry,
-        )
-        .filter((entry) => entry.quantity > 0);
-
-      const total = computeTotal(nextItems);
-      const count = nextItems.reduce((sum, entry) => sum + entry.quantity, 0);
-
-      return { items: nextItems, total, count };
-    });
+        ),
+      ),
+    );
   },
 
   removeItem: (productId) =>
-    set((state) => {
-      const nextItems = state.items.filter((item) => item.id !== productId);
-      const total = computeTotal(nextItems);
-      const count = nextItems.reduce((sum, item) => sum + item.quantity, 0);
-      return { items: nextItems, total, count };
-    }),
+    set((state) => totalsFor(state.items.filter((item) => item.id !== productId))),
 
+  /** Vide le panier une fois la vente confirmée par le serveur. */
   submitSale: () => {
-    const { items, client, selectedPayment, total, paymentBreakdown } = get();
+    const { items, client, clientId, selectedPayment, total, getPayments } = get();
 
     if (!Array.isArray(items) || items.length === 0) {
       throw new Error("Le panier est vide.");
     }
 
-    const saleTotal = Number(total || 0);
     const trimmedClient = (client || "").trim();
-    const normalizedBreakdown = {
-      ...initialPaymentBreakdown,
-      ...paymentBreakdown,
-    };
 
     if (selectedPayment === "credit" && !trimmedClient) {
       throw new Error("Le client est obligatoire pour une vente à crédit.");
     }
 
-    if (selectedPayment === "credit") {
-      normalizedBreakdown.credit = saleTotal;
+    const payments = getPayments();
+
+    if (payments.error) {
+      throw new Error(payments.error);
     }
 
-    const amountPaid = Object.values(normalizedBreakdown).reduce((sum, value) => sum + toMoney(value), 0);
-
-    if (!Number.isFinite(amountPaid) || amountPaid < saleTotal) {
-      throw new Error("Le montant encaisse doit couvrir le total de la vente.");
+    const amounts = { ...emptyPaymentBreakdown };
+    for (const line of payments.paiements) {
+      amounts[line.mode] = line.montant;
     }
 
     const sale = {
-      id: crypto.randomUUID(),
+      id: globalThis.crypto?.randomUUID?.() ?? `sale-${Date.now()}`,
       client: trimmedClient || "Client général",
+      clientId,
       items: items.map((item) => ({ ...item })),
-      total: saleTotal,
+      total: Number(total || 0),
       paymentMethod: selectedPayment,
-      paymentAmount: amountPaid,
-      amounts: { ...normalizedBreakdown },
-      change: Math.max(0, amountPaid - saleTotal),
+      paymentAmount: payments.paid,
+      amounts,
+      change: payments.change,
       createdAt: new Date().toISOString(),
     };
 
@@ -216,8 +189,10 @@ const cartStore = create((set, get) => ({
       total: 0,
       count: 0,
       client: "",
+      clientId: null,
+      selectedPayment: "especes",
       paymentAmount: 0,
-      paymentBreakdown: { ...initialPaymentBreakdown },
+      paymentBreakdown: { ...emptyPaymentBreakdown },
       lastSale: sale,
     });
 

@@ -5,31 +5,47 @@ import {
   PRODUCT_GRID_ROW_HEIGHT,
   VIRTUAL_PRODUCT_THRESHOLD,
 } from "../services/productGrid.js";
+import { formatMoney } from "@/core/utils/formatMoney.js";
+import { isLowStock, isOutOfStock } from "../services/catalog.js";
 import { usePosCart } from "../store/cartStore.js";
 
-const moneyFormatter = new Intl.NumberFormat("fr-FR", {
-  maximumFractionDigits: 0,
-});
-
-const ProductCard = memo(function ProductCard({ product, onAdd }) {
-  const lowStock = product.stock <= 10;
+const ProductCard = memo(function ProductCard({ product, onAdd, inCartQuantity }) {
+  const outOfStock = isOutOfStock(product);
+  const lowStock = isLowStock(product);
+  const remaining = product.stock - inCartQuantity;
+  const exhausted = outOfStock || remaining <= 0;
 
   return (
     <button
       type="button"
+      disabled={exhausted}
       onClick={() => onAdd(product)}
-      className="flex h-full min-h-[150px] flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md"
+      aria-label={
+        outOfStock
+          ? `${product.name}, rupture de stock`
+          : `Ajouter ${product.name} au panier, ${formatMoney(product.price)}`
+      }
+      className="flex h-full min-h-[150px] flex-col justify-between rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:border-slate-200 disabled:hover:shadow-sm"
     >
-      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-slate-200 text-lg">
-        📦
+      <div className="mb-4 flex items-start justify-between gap-2">
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-slate-200 text-lg">
+          <span aria-hidden="true">📦</span>
+        </div>
+        {inCartQuantity > 0 && (
+          <span className="rounded-full bg-blue-600 px-2 py-0.5 text-xs font-semibold text-white">
+            {inCartQuantity} au panier
+          </span>
+        )}
       </div>
       <div>
-        <h3 className="text-base font-medium text-slate-800">{product.name}</h3>
-        <p className="mt-2 text-xl font-bold text-blue-600">
-          {moneyFormatter.format(product.price)} CDF
-        </p>
-        <p className={`mt-1 text-xs ${lowStock ? "text-amber-600" : "text-slate-500"}`}>
-          Stock: {product.stock} {product.unit}
+        <h3 className="line-clamp-2 text-base font-medium text-slate-800">{product.name}</h3>
+        <p className="mt-2 text-xl font-bold text-blue-600">{formatMoney(product.price)}</p>
+        <p
+          className={`mt-1 text-xs ${
+            outOfStock ? "font-semibold text-red-600" : lowStock ? "text-amber-600" : "text-slate-500"
+          }`}
+        >
+          {outOfStock ? "Rupture de stock" : `Stock : ${product.stock} ${product.unit}`.trim()}
         </p>
       </div>
     </button>
@@ -54,6 +70,11 @@ const ProductGrid = memo(function ProductGrid({ products }) {
   );
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(getViewportHeight);
+  const cartItems = usePosCart((state) => state.items);
+  const quantities = useMemo(
+    () => new Map(cartItems.map((item) => [item.id, item.quantity])),
+    [cartItems],
+  );
   const onAdd = useCallback((product) => {
     usePosCart.getState().addItem(product);
   }, []);
@@ -97,7 +118,7 @@ const ProductGrid = memo(function ProductGrid({ products }) {
     return (
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {products.map((product) => (
-          <ProductCard key={product.id} onAdd={onAdd} product={product} />
+          <ProductCard key={product.id} inCartQuantity={quantities.get(product.id) ?? 0} onAdd={onAdd} product={product} />
         ))}
       </div>
     );
@@ -133,7 +154,7 @@ const ProductGrid = memo(function ProductGrid({ products }) {
             }}
           >
             {row.map((product) => (
-              <ProductCard key={product.id} onAdd={onAdd} product={product} />
+              <ProductCard key={product.id} inCartQuantity={quantities.get(product.id) ?? 0} onAdd={onAdd} product={product} />
             ))}
             {row.length < columns &&
               Array.from({ length: columns - row.length }, (_, index) => (

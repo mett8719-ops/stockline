@@ -7,6 +7,9 @@ import { useAuth } from "@/core/hooks/useAuth.js";
 import { formatDateTime } from "@/core/utils/formatDate.js";
 import { formatMoney } from "@/core/utils/formatMoney.js";
 import { saleStatusLabels } from "@/core/utils/labels.js";
+import { parseApiError } from "@/core/api/errors.js";
+import { getSale } from "../api.js";
+import ReceiptModal from "../components/ReceiptModal.jsx";
 import { useCancelSale, useSalesHistory } from "../hooks.js";
 
 const saleStatusOptions = [
@@ -32,6 +35,9 @@ export default function SalesHistoryPage() {
   const [cancelingSale, setCancelingSale] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [receiptSale, setReceiptSale] = useState(null);
+  const [receiptLoadingId, setReceiptLoadingId] = useState(null);
+  const [receiptError, setReceiptError] = useState("");
 
   const queryFilters = useMemo(
     () => ({
@@ -79,6 +85,20 @@ export default function SalesHistoryPage() {
     );
   }
 
+  async function openReceipt(row) {
+    const id = row._id ?? row.id;
+    setReceiptError("");
+    setReceiptLoadingId(id);
+
+    try {
+      setReceiptSale(await getSale(id));
+    } catch (error) {
+      setReceiptError(parseApiError(error).message);
+    } finally {
+      setReceiptLoadingId(null);
+    }
+  }
+
   const columns = [
     { header: "Référence", accessorKey: "reference", className: "font-medium text-slate-900" },
     { header: "Date", accessorKey: "date", cell: (value) => formatDateTime(value) },
@@ -102,14 +122,16 @@ export default function SalesHistoryPage() {
         <div className="flex justify-end gap-2">
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            disabled={receiptLoadingId === (row._id ?? row.id)}
+            aria-label={`Réimprimer le reçu de la vente ${row.reference}`}
             onClick={(event) => {
               event.stopPropagation();
-              window.print();
+              openReceipt(row);
             }}
           >
             <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-            Reçu
+            {receiptLoadingId === (row._id ?? row.id) ? "Chargement…" : "Reçu"}
           </button>
           <button
             type="button"
@@ -199,6 +221,12 @@ export default function SalesHistoryPage() {
           </div>
         </section>
 
+        {(salesQuery.isError || receiptError) && (
+          <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {receiptError || parseApiError(salesQuery.error).message}
+          </p>
+        )}
+
         <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
           <DataTable
             caption="Historique des ventes"
@@ -227,13 +255,15 @@ export default function SalesHistoryPage() {
         )}
       </div>
 
+      <ReceiptModal sale={receiptSale} onClose={() => setReceiptSale(null)} />
+
       {cancelingSale && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="cancel-sale-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-medium text-red-600">Annulation admin</p>
-                <h2 className="text-xl font-bold text-slate-900">Vente {cancelingSale.reference}</h2>
+                <h2 id="cancel-sale-title" className="text-xl font-bold text-slate-900">Vente {cancelingSale.reference}</h2>
               </div>
               <button
                 type="button"

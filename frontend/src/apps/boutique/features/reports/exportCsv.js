@@ -8,7 +8,7 @@ const salesTotalRows = [
 
 function escapeCsvValue(value) {
   const source = String(value ?? "");
-  const safeValue = /^[\s]*[=+\-@]/.test(source) ? `'${source}` : source;
+  const safeValue = typeof value !== "number" && /^[\s]*[=+\-@]/.test(source) ? `'${source}` : source;
   return `"${safeValue.replaceAll('"', '""')}"`;
 }
 

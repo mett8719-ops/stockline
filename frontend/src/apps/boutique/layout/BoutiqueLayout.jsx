@@ -6,15 +6,18 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  HelpCircle,
   LayoutDashboard,
   Lightbulb,
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   Package,
   Settings,
   ShoppingCart,
   Store,
+  Sun,
   Truck,
   Users,
   Wallet,
@@ -22,6 +25,7 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/core/hooks/useAuth.js";
+import { useTheme } from "@/core/hooks/useTheme.js";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
 import SyncBadge from "@/core/offline/SyncBadge.jsx";
 import GuidedTour from "../features/onboarding/components/GuidedTour.jsx";
@@ -154,6 +158,7 @@ function BoutiqueSidebar({ shop, user, visibleNavigation, onNavigate }) {
 export default function BoutiqueLayout({ children }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { permissions, user, shop, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const showGuidedTour = Boolean(user && !user.aTermineVisiteGuidee);
@@ -240,8 +245,29 @@ export default function BoutiqueLayout({ children }) {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <SyncBadge />
+            <button
+              aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Thème clair" : "Thème sombre"}
+              type="button"
+            >
+              {theme === "dark" ? (
+                <Sun aria-hidden="true" className="h-5 w-5" />
+              ) : (
+                <Moon aria-hidden="true" className="h-5 w-5" />
+              )}
+            </button>
+            <NavLink
+              aria-label="Aide et support"
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+              title="Aide et support"
+              to="/tickets"
+            >
+              <HelpCircle aria-hidden="true" className="h-5 w-5" />
+            </NavLink>
             <NotificationBell />
             <NavLink
               aria-label="Ouvrir mon profil"

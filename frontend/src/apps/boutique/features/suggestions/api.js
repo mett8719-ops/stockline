@@ -22,3 +22,12 @@ export async function toggleSuggestionVote(suggestionId) {
   );
   return validateSuggestionVoteResponse(response?.data);
 }
+
+export async function createSuggestion({ titre, description, module }) {
+  const { data: response } = await apiClient.post("/suggestions", {
+    titre,
+    description,
+    module,
+  });
+  return response?.data;
+}

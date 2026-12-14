@@ -60,6 +60,11 @@ function getInitialValues(product) {
     seuilAlerte: product?.seuilAlerte == null ? "0" : String(product.seuilAlerte),
     unite: product?.unite || "Pièce",
     customUnite: "",
+    sku: product?.sku || "",
+    codeBarre: product?.codeBarre || "",
+    tauxTva: product?.tauxTva == null ? "0" : String(product.tauxTva),
+    datePeremption: product?.datePeremption ? String(product.datePeremption).slice(0, 10) : "",
+    photoUrl: product?.photoUrl || "",
   };
 }
 
@@ -156,7 +161,21 @@ export default function ProductFormModal({
       prixAchat,
       seuilAlerte: Number(values.seuilAlerte),
       unite: normalizeLabel(resolvedUnit),
+      tauxTva: Number(values.tauxTva) || 0,
     };
+
+    if (values.sku.trim()) {
+      payload.sku = values.sku.trim().toUpperCase();
+    }
+    if (values.codeBarre.trim()) {
+      payload.codeBarre = values.codeBarre.trim();
+    }
+    if (values.datePeremption) {
+      payload.datePeremption = values.datePeremption;
+    }
+    if (values.photoUrl.trim()) {
+      payload.photoUrl = values.photoUrl.trim();
+    }
 
     if (resolvedCategory && resolvedCategory.trim()) {
       payload.categorieNom = normalizeLabel(resolvedCategory);
@@ -379,6 +398,53 @@ export default function ProductFormModal({
                     />
                   )}
                 </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ProductField
+                  id="product-barcode"
+                  label="Code-barres"
+                  maxLength={60}
+                  onChange={(event) => updateField("codeBarre", event.target.value)}
+                  placeholder="ex : 6001001"
+                  value={values.codeBarre}
+                />
+                <ProductField
+                  id="product-sku"
+                  label="Référence interne (SKU)"
+                  maxLength={40}
+                  onChange={(event) => updateField("sku", event.target.value)}
+                  placeholder="ex : RIZ-25KG"
+                  value={values.sku}
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                <ProductField
+                  id="product-tva"
+                  label="TVA (%)"
+                  min="0"
+                  onChange={(event) => updateField("tauxTva", event.target.value)}
+                  placeholder="0"
+                  step="0.1"
+                  type="number"
+                  value={values.tauxTva}
+                />
+                <ProductField
+                  id="product-expiry"
+                  label="Date de péremption"
+                  onChange={(event) => updateField("datePeremption", event.target.value)}
+                  type="date"
+                  value={values.datePeremption}
+                />
+                <ProductField
+                  id="product-photo"
+                  label="URL Photo"
+                  onChange={(event) => updateField("photoUrl", event.target.value)}
+                  placeholder="https://..."
+                  type="url"
+                  value={values.photoUrl}
+                />
               </div>
             </div>
 

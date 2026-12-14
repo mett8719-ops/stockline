@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowBigUp, Lightbulb, MessageSquareText } from "lucide-react";
+import { ArrowBigUp, Lightbulb, MessageSquareText, Plus, X } from "lucide-react";
 import Button from "@/components/ui/Button.jsx";
 import EmptyState from "@/components/ui/EmptyState.jsx";
 import ErrorState from "@/components/ui/ErrorState.jsx";
@@ -10,7 +10,11 @@ import {
   suggestionModules,
   suggestionStatuses,
 } from "../schemas.js";
-import { useSuggestions, useToggleSuggestionVote } from "../hooks.js";
+import {
+  useCreateSuggestion,
+  useSuggestions,
+  useToggleSuggestionVote,
+} from "../hooks.js";
 
 const pageSize = 20;
 
@@ -123,12 +127,18 @@ function SuggestionCard({ suggestion, isVoting, onVote }) {
 export default function SuggestionsPage() {
   const [module, setModule] = useState("");
   const [page, setPage] = useState(1);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [newTitre, setNewTitre] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [newModule, setNewModule] = useState("autre");
+  const [createError, setCreateError] = useState("");
   const suggestionsQuery = useSuggestions({
     page,
     limit: pageSize,
     module: module || undefined,
   });
   const voteMutation = useToggleSuggestionVote();
+  const createMutation = useCreateSuggestion();
   const data = suggestionsQuery.data;
   const queryError = suggestionsQuery.error
     ? parseApiError(suggestionsQuery.error).message
@@ -140,6 +150,32 @@ export default function SuggestionsPage() {
   function selectModule(event) {
     setModule(event.target.value);
     setPage(1);
+  }
+
+  async function handleCreateSuggestion(event) {
+    event.preventDefault();
+    setCreateError("");
+    if (newTitre.trim().length < 3) {
+      setCreateError("Le titre doit contenir au moins 3 caractères.");
+      return;
+    }
+    if (newDescription.trim().length < 10) {
+      setCreateError("La description doit contenir au moins 10 caractères.");
+      return;
+    }
+    try {
+      await createMutation.mutateAsync({
+        titre: newTitre.trim(),
+        description: newDescription.trim(),
+        module: newModule,
+      });
+      setNewTitre("");
+      setNewDescription("");
+      setNewModule("autre");
+      setModalOpen(false);
+    } catch (error) {
+      setCreateError(parseApiError(error).message);
+    }
   }
 
   return (
@@ -157,23 +193,36 @@ export default function SuggestionsPage() {
             suggestions les plus soutenues apparaissent en premier.
           </p>
         </div>
-        <label className="w-full sm:w-56">
-          <span className="mb-1.5 block text-sm font-medium text-slate-700">
-            Filtrer par module
-          </span>
-          <select
-            className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
-            onChange={selectModule}
-            value={module}
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="w-full sm:w-56">
+            <span className="mb-1.5 block text-sm font-medium text-slate-700">
+              Filtrer par module
+            </span>
+            <select
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 shadow-sm outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20"
+              onChange={selectModule}
+              value={module}
+            >
+              <option value="">Tous les modules</option>
+              {Object.entries(suggestionModules).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            className="min-h-11"
+            onClick={() => {
+              setCreateError("");
+              setModalOpen(true);
+            }}
+            type="button"
           >
-            <option value="">Tous les modules</option>
-            {Object.entries(suggestionModules).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Nouvelle suggestion
+          </Button>
+        </div>
       </header>
 
       {voteError && (
@@ -273,6 +322,93 @@ export default function SuggestionsPage() {
             </footer>
           )}
         </>
+      )}
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <h2 className="text-base font-bold text-slate-900">Nouvelle suggestion</h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateSuggestion} className="space-y-4 p-6">
+              {createError && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                  {createError}
+                </p>
+              )}
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="sug-title">
+                  Titre
+                </label>
+                <input
+                  id="sug-title"
+                  type="text"
+                  maxLength={200}
+                  required
+                  value={newTitre}
+                  onChange={(e) => setNewTitre(e.target.value)}
+                  placeholder="Ex : Rappel automatique des clients en retard"
+                  className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="sug-module">
+                  Module concerné
+                </label>
+                <select
+                  id="sug-module"
+                  value={newModule}
+                  onChange={(e) => setNewModule(e.target.value)}
+                  className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+                >
+                  {Object.entries(suggestionModules).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-medium text-slate-700" htmlFor="sug-desc">
+                  Description
+                </label>
+                <textarea
+                  id="sug-desc"
+                  rows={4}
+                  maxLength={2000}
+                  required
+                  value={newDescription}
+                  onChange={(e) => setNewDescription(e.target.value)}
+                  placeholder="Expliquez le besoin et comment cela aiderait votre équipe..."
+                  className="w-full rounded-lg border border-slate-300 p-3 text-sm text-slate-900 focus:border-brand-500 focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => setModalOpen(false)}
+                >
+                  Annuler
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  isLoading={createMutation.isPending}
+                >
+                  Publier
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

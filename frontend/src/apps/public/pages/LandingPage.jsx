@@ -19,6 +19,9 @@ function SectionFallback({ label, className }) {
   );
 }
 
+const showDemoTestimonials =
+  !import.meta.env.PROD || import.meta.env.VITE_SHOW_DEMO_TESTIMONIALS === "true";
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white">
@@ -35,11 +38,13 @@ export default function LandingPage() {
         >
           <LandingPricing />
         </Suspense>
-        <Suspense
-          fallback={<SectionFallback label="les témoignages" className="min-h-[440px]" />}
-        >
-          <LandingTestimonials />
-        </Suspense>
+        {showDemoTestimonials && (
+          <Suspense
+            fallback={<SectionFallback label="les témoignages" className="min-h-[440px]" />}
+          >
+            <LandingTestimonials />
+          </Suspense>
+        )}
       </main>
       <LandingFooter />
     </div>

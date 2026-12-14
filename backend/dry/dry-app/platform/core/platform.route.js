@@ -28,6 +28,7 @@ const plans = require("../features/plan-admin/controllers/plan-admin.controllers
 const flags = require("../features/feature-flag/controllers/feature-flag.controllers");
 const settings = require("../features/setting/controllers/setting.controllers");
 const notificationsBroadcast = require("../features/notification/controllers/broadcast.controllers");
+const testimonials = require("../../public/features/testimonial/controllers/testimonial.controllers");
 const signupReview = require("../features/signup-review/routes/signup-review.route");
 
 const router = express.Router();
@@ -428,5 +429,23 @@ registerRoute({
   request: { body: broadcastSchema },
   responses: { 201: platformResponse },
 });
+
+// ══ TEMOIGNAGES LANDING PAGE ═══════════════════════════════════════════
+const testimonialSchema = z
+  .object({
+    nom: safeText(100),
+    boutique: safeText(120),
+    ville: safeText(80).optional(),
+    citation: z.string().trim().min(10).max(600),
+    note: z.coerce.number().int().min(1).max(5).default(5),
+    publie: z.boolean().default(true),
+    ordre: z.coerce.number().int().default(0),
+  })
+  .openapi("UpsertTestimonial");
+
+router.get("/testimonials", testimonials.listAdminTestimonials);
+router.post("/testimonials", superAdminOnly, validate({ body: testimonialSchema }), testimonials.createTestimonial);
+router.patch("/testimonials/:id", superAdminOnly, validate({ params: idParam, body: testimonialSchema.partial() }), testimonials.updateTestimonial);
+router.delete("/testimonials/:id", superAdminOnly, validate({ params: idParam }), testimonials.deleteTestimonial);
 
 module.exports = router;

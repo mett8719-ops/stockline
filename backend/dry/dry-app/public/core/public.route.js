@@ -11,6 +11,7 @@
  */
 const express = require("express");
 const signupRoute = require("../features/signup/routes/signup.route");
+const testimonials = require("../features/testimonial/controllers/testimonial.controllers");
 const billing = require("../../platform/features/billing/controllers/billing.controllers");
 const { registerRoute, registerSchema } = require("../../../core/openapi");
 const { z } = require("zod");
@@ -19,6 +20,17 @@ const router = express.Router();
 
 // Inscription et plans publies
 router.use("/", signupRoute);
+
+// Temoignages clients publies
+router.get("/testimonials", testimonials.listPublicTestimonials);
+registerRoute({
+  method: "get",
+  path: "/public/testimonials",
+  tags: ["Inscription"],
+  security: false,
+  summary: "Temoignages clients publies pour la landing page",
+  responses: { 200: registerSchema("PublicTestimonials", z.array(z.any())) },
+});
 
 // ══ CALLBACK DE LA PASSERELLE DE PAIEMENT ═════════════════════════════
 router.post("/payments/callback", billing.paymentCallback);

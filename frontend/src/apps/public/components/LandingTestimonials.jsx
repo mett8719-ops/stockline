@@ -1,7 +1,32 @@
+import { useQuery } from "@tanstack/react-query";
 import { Quote, Star } from "lucide-react";
+import apiClient from "@/core/api/client.js";
 import { testimonials } from "../landing.testimonials.js";
 
+async function fetchPublicTestimonials() {
+  const { data } = await apiClient.get("/public/testimonials");
+  return Array.isArray(data?.data) ? data.data : [];
+}
+
 export default function LandingTestimonials() {
+  const { data: realItems = [] } = useQuery({
+    queryKey: ["public", "testimonials"],
+    queryFn: fetchPublicTestimonials,
+    staleTime: 5 * 60_000,
+    retry: 0,
+  });
+
+  const items =
+    realItems.length > 0
+      ? realItems
+      : import.meta.env.PROD
+        ? []
+        : testimonials.items;
+
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
     <section
       id="apropos"
@@ -18,14 +43,14 @@ export default function LandingTestimonials() {
         </div>
 
         <ul className="mt-12 grid gap-5 lg:grid-cols-3">
-          {testimonials.items.map((testimonial) => (
+          {items.map((testimonial) => (
             <li
-              key={testimonial.initials}
+              key={testimonial.id ?? testimonial.initials}
               className="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
             >
               <div className="flex items-center justify-between">
-                <span className="flex gap-0.5 text-amber-400" aria-label="5 étoiles">
-                  {Array.from({ length: 5 }, (_, index) => (
+                <span className="flex gap-0.5 text-amber-400" aria-label={`${testimonial.rating ?? 5} étoiles`}>
+                  {Array.from({ length: testimonial.rating ?? 5 }, (_, index) => (
                     <Star
                       key={index}
                       aria-hidden="true"

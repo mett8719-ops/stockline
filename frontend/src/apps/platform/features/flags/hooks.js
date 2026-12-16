@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ACTIVE_FEATURES_QUERY_KEY } from "@/core/hooks/useActiveFeatures.js";
 import { fetchFeatureFlags, upsertFeatureFlag } from "./api.js";
 
 const featureFlagKeys = {
@@ -18,7 +19,10 @@ export function useUpsertFeatureFlag() {
   return useMutation({
     mutationFn: upsertFeatureFlag,
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: featureFlagKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: featureFlagKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ACTIVE_FEATURES_QUERY_KEY }),
+      ]);
     },
   });
 }

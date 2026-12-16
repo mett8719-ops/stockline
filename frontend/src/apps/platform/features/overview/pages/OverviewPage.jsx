@@ -168,7 +168,7 @@ export default function OverviewPage() {
           />
           <KpiCard
             icon={CreditCard}
-            label="MRR (XAF)"
+            label="MRR (FCFA)"
             value={mrrVal.toLocaleString("fr-FR")}
             sub={
               mrrEvolutionVal != null
@@ -230,7 +230,7 @@ export default function OverviewPage() {
                   width={48}
                 />
                 <Tooltip
-                  formatter={(v) => [`${v.toLocaleString("fr-FR")} CDF`, "MRR"]}
+                  formatter={(v) => [`${v.toLocaleString("fr-FR")} FCFA`, "MRR"]}
                   contentStyle={{ borderRadius: 8, border: "1px solid #e5e7eb", fontSize: 12 }}
                 />
                 <Line

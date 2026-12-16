@@ -56,10 +56,52 @@ const listConversations = asyncHandler(async (req, res) => {
 
 /** POST /messaging/conversations — Ouverture d'une conversation. */
 const createConversation = asyncHandler(async (req, res) => {
-  const { type, participantIds = [], titre } = req.validated.body;
+  const { type, participantIds = [], titre, shopId: targetShopId } = req.validated.body;
 
   // ══ CONVERSATION AVEC LE SUPPORT STOCKLINE ═════════════════════════
   if (type === "support") {
+    if (req.user.isPlatform) {
+      if (!targetShopId) {
+        throw AppError.badRequest("Veuillez selectionner une boutique");
+      }
+
+      const boutique = await ShopModel.findById(targetShopId)
+        .select("nom proprietaireId")
+        .lean();
+      if (!boutique) throw AppError.notFound("Boutique introuvable");
+
+      const existante = await ConversationModel.findOne({
+        type: "support",
+        shopId: boutique._id,
+        archivee: false,
+      }).lean();
+
+      if (existante) return success(res, existante);
+
+      let adminId = boutique.proprietaireId;
+      if (!adminId) {
+        const adminUser = await UserModel.findOne({
+          shopId: boutique._id,
+          role: SHOP_ROLES.ADMIN,
+          actif: true,
+        })
+          .select("_id")
+          .lean();
+        adminId = adminUser?._id;
+      }
+
+      const conversation = await ConversationModel.create({
+        type: "support",
+        shopId: boutique._id,
+        shopNom: boutique.nom,
+        titre: titre || `Support — ${boutique.nom}`,
+        participants: adminId ? [adminId] : [],
+        creePar: req.user.id,
+      });
+
+      return success(res, conversation, 201);
+    }
+
     if (req.user.role !== SHOP_ROLES.ADMIN) {
       throw AppError.forbidden(
         "Seul l'administrateur de la boutique peut contacter le support"

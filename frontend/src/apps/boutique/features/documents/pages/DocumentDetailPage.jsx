@@ -12,6 +12,7 @@ import ErrorState from "@/components/ui/ErrorState.jsx";
 import Modal from "@/components/ui/Modal.jsx";
 import Skeleton from "@/components/ui/Skeleton.jsx";
 import { parseApiError } from "@/core/api/errors.js";
+import { useActiveFeatures } from "@/core/hooks/useActiveFeatures.js";
 import { formatDate } from "@/core/utils/formatDate.js";
 import { formatMoney } from "@/core/utils/formatMoney.js";
 import {
@@ -270,6 +271,8 @@ export default function DocumentDetailPage() {
   const [isConfirmingConversion, setIsConfirmingConversion] = useState(false);
   const { data: document, error, isError, isPending, refetch } = useDocument(id);
   const conversion = useConvertDocumentQuote();
+  const { isFeatureEnabled } = useActiveFeatures();
+  const pdfExportEnabled = isFeatureEnabled("invoice_pdf_export", true);
 
   if (isPending) {
     return (
@@ -342,10 +345,16 @@ export default function DocumentDetailPage() {
                 Convertir en facture
               </Button>
             )}
-            <Button onClick={() => window.print()} variant="primary">
-              <Printer aria-hidden="true" className="h-4 w-4" />
-              Imprimer / Enregistrer PDF
-            </Button>
+            {pdfExportEnabled ? (
+              <Button onClick={() => window.print()} variant="primary">
+                <Printer aria-hidden="true" className="h-4 w-4" />
+                Imprimer / Enregistrer PDF
+              </Button>
+            ) : (
+              <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-medium text-slate-500">
+                Export PDF désactivé par l’administrateur plateforme
+              </span>
+            )}
           </div>
         </nav>
 

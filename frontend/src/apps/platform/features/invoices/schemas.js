@@ -1,7 +1,8 @@
-export function formatCdf(amount) {
+export function formatCdf(amount, devise = "FCFA") {
   const n = Number(amount);
-  if (!Number.isFinite(n)) return "0 CDF";
-  return `${Math.round(n).toLocaleString("fr-FR")} CDF`;
+  const label = devise === "XAF" ? "FCFA" : devise || "FCFA";
+  if (!Number.isFinite(n)) return `0 ${label}`;
+  return `${Math.round(n).toLocaleString("fr-FR")} ${label}`;
 }
 
 export function formatInvoiceDate(value) {

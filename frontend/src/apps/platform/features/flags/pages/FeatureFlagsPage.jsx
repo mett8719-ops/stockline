@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Flag, Pencil, RefreshCw } from "lucide-react";
+import { AlertCircle, Flag, Pencil, Plus, RefreshCw } from "lucide-react";
 import { parseApiError } from "@/core/api/errors.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
+import CreateFlagDialog from "../components/CreateFlagDialog.jsx";
 import FlagTargetingDialog from "../components/FlagTargetingDialog.jsx";
 import { useFeatureFlags, useUpsertFeatureFlag } from "../hooks.js";
 import { usePlatformPlans } from "../../shared/hooks.js";
@@ -89,6 +90,7 @@ export default function FeatureFlagsPage() {
   const plansQuery = usePlatformPlans();
   const upsertMutation = useUpsertFeatureFlag();
   const [dialogFlag, setDialogFlag] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
   const [toast, setToast] = useState(null);
   const [mutationError, setMutationError] = useState("");
   const flags = flagsQuery.data || [];
@@ -129,12 +131,21 @@ export default function FeatureFlagsPage() {
 
   return (
     <section className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold text-slate-900">Feature Flags</h2>
-        <p className="mt-1 text-sm text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
           Activez ou désactivez des fonctionnalités pour tout ou partie des tenants.
         </p>
-      </header>
+        {canWrite && (
+          <button
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-platform-600 px-3.5 text-xs font-semibold text-white shadow-sm transition hover:bg-platform-700"
+            onClick={() => setCreateOpen(true)}
+            type="button"
+          >
+            <Plus aria-hidden="true" className="h-4 w-4" />
+            Nouveau flag
+          </button>
+        )}
+      </div>
 
       {mutationError && (
         <div
@@ -264,6 +275,15 @@ export default function FeatureFlagsPage() {
           flag={dialogFlag}
           onClose={() => setDialogFlag(null)}
           onSaved={handleTargetSaved}
+        />
+      )}
+      {createOpen && (
+        <CreateFlagDialog
+          onClose={() => setCreateOpen(false)}
+          onCreated={(message) => {
+            setCreateOpen(false);
+            showToast(message);
+          }}
         />
       )}
     </section>

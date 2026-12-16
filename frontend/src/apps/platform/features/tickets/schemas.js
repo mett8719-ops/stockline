@@ -6,6 +6,45 @@ export const TICKET_STATUS_TABS = [
   { key: "ferme", label: "Fermé" },
 ];
 
+export const TICKET_CATEGORY_OPTIONS = [
+  { value: "", label: "Toutes catégories" },
+  { value: "technique", label: "Technique" },
+  { value: "facturation", label: "Facturation" },
+  { value: "formation", label: "Formation" },
+  { value: "quota", label: "Quotas" },
+  { value: "autre", label: "Autre" },
+];
+
+export const TICKET_PRIORITY_OPTIONS = [
+  { value: "", label: "Toutes priorités" },
+  { value: "urgente", label: "Urgente" },
+  { value: "haute", label: "Haute" },
+  { value: "normale", label: "Normale" },
+  { value: "basse", label: "Basse" },
+];
+
+export function getTicketCategoryMeta(categorie) {
+  const map = {
+    technique: { label: "Technique", cls: "bg-indigo-50 text-indigo-700" },
+    facturation: { label: "Facturation", cls: "bg-emerald-50 text-emerald-700" },
+    formation: { label: "Formation", cls: "bg-sky-50 text-sky-700" },
+    quota: { label: "Quotas", cls: "bg-purple-50 text-purple-700" },
+    autre: { label: "Autre", cls: "bg-slate-100 text-slate-600" },
+  };
+  return map[categorie] ?? { label: categorie || "Autre", cls: "bg-slate-100 text-slate-600" };
+}
+
+export function getAuthorRoleLabel(role) {
+  const map = {
+    admin: "Admin boutique",
+    gerant: "Gérant",
+    caissier: "Caissier",
+    magasinier: "Magasinier",
+    comptable: "Comptable",
+  };
+  return map[role] ?? role ?? "Client";
+}
+
 export function getTicketStatusMeta(statut) {
   const map = {
     ouvert: { label: "Ouvert", cls: "text-blue-600 bg-blue-50" },

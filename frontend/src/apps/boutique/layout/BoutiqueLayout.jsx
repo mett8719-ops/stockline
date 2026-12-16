@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { StocklineLogo } from "@/components/brand/StocklineLogo.jsx";
+import { useActiveFeatures } from "@/core/hooks/useActiveFeatures.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
 import { useTheme } from "@/core/hooks/useTheme.js";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
@@ -67,6 +68,12 @@ function getInitials(name) {
       .join("")
       .toUpperCase() || "U"
   );
+}
+
+function OfflineSyncFeatureBadge() {
+  const { isFeatureEnabled } = useActiveFeatures();
+  if (!isFeatureEnabled("offline_mode", false)) return null;
+  return <SyncBadge />;
 }
 
 function BoutiqueSidebar({ shop, user, visibleNavigation, onNavigate }) {
@@ -246,7 +253,7 @@ export default function BoutiqueLayout({ children }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <SyncBadge />
+            <OfflineSyncFeatureBadge />
             <button
               aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}
               className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"

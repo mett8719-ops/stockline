@@ -82,132 +82,152 @@ module.exports = asyncHandler(async (req, res) => {
   }
 
   const motDePasseTemporaire = generateTemporaryPassword();
-  const session = await mongoose.startSession();
 
   let boutiqueCreee = null;
   let adminCree = null;
+  let factureCreee = null;
 
-  try {
-    await session.withTransaction(async () => {
-      // ══ 1. BOUTIQUE ═══════════════════════════════════════════════
-      const maintenant = new Date();
-      const prochainRenouvellement = new Date(maintenant);
+  const executerEtapes = async (session = null) => {
+    const opts = session ? { session } : {};
 
-      if (demande.abonnement.cycle === "yearly") {
-        prochainRenouvellement.setFullYear(prochainRenouvellement.getFullYear() + 1);
-      } else {
-        prochainRenouvellement.setMonth(prochainRenouvellement.getMonth() + 1);
+    // ══ 1. BOUTIQUE ═══════════════════════════════════════════════
+    const maintenant = new Date();
+    const prochainRenouvellement = new Date(maintenant);
+
+    if (demande.abonnement.cycle === "yearly") {
+      prochainRenouvellement.setFullYear(prochainRenouvellement.getFullYear() + 1);
+    } else {
+      prochainRenouvellement.setMonth(prochainRenouvellement.getMonth() + 1);
+    }
+
+    const [boutique] = await ShopModel.create(
+      [{
+        nom: demande.boutique.nom,
+        typeActivite: demande.boutique.typeActivite,
+        adresse: demande.boutique.adresse,
+        ville: demande.boutique.ville,
+        telephone: demande.proprietaire.telephone,
+        email: demande.proprietaire.email,
+        statut: SHOP_STATUS.ACTIVE,
+        planId: plan._id,
+        cycleFacturation: demande.abonnement.cycle,
+        jourPrelevement: demande.abonnement.jourPrelevement,
+        dateDebutAbonnement: maintenant,
+        dateProchainRenouvellement: prochainRenouvellement,
+        compteurs: { utilisateurs: 1, produits: 0, stockageMo: 0 },
+      }],
+      opts
+    );
+    boutiqueCreee = boutique;
+
+    // ══ 2. COMPTE ADMINISTRATEUR ══════════════════════════════════
+    const [admin] = await UserModel.create(
+      [{
+        nom: demande.proprietaire.nomComplet,
+        email: demande.proprietaire.email,
+        telephone: demande.proprietaire.telephone,
+        passwordHash: motDePasseTemporaire,
+        role: SHOP_ROLES.ADMIN,
+        shopId: boutique._id,
+        permissions: DEFAULT_ROLE_PERMISSIONS[SHOP_ROLES.ADMIN],
+        doitChangerMotDePasse: true,
+        actif: true,
+      }],
+      opts
+    );
+    adminCree = admin;
+
+    await ShopModel.updateOne(
+      { _id: boutique._id },
+      { proprietaireId: admin._id },
+      opts
+    );
+
+    // ══ 3. PREMIERE FACTURE D'ABONNEMENT ══════════════════════════
+    const montant =
+      demande.abonnement.cycle === "yearly"
+        ? Math.round(plan.prix * 12 * (1 - (plan.remiseAnnuellePourcent || 0) / 100))
+        : plan.prix;
+
+    const echeance = new Date(maintenant);
+    echeance.setDate(demande.abonnement.jourPrelevement);
+    if (echeance < maintenant) echeance.setMonth(echeance.getMonth() + 1);
+
+    const [facture] = await PlatformInvoiceModel.create(
+      [{
+        numero: await PlatformInvoiceModel.genererNumero(),
+        shopId: boutique._id,
+        shopNom: boutique.nom,
+        planId: plan._id,
+        planNom: plan.nom,
+        periodeLibelle: maintenant.toLocaleDateString("fr-FR", {
+          month: "short",
+          year: "numeric",
+        }),
+        periodeDebut: maintenant,
+        periodeFin: prochainRenouvellement,
+        montant,
+        devise: plan.devise,
+        statut: "en_attente",
+        dateEcheance: echeance,
+      }],
+      opts
+    );
+    factureCreee = facture;
+
+    // ══ 4. CATEGORIES PAR DEFAUT ══════════════════════════════════
+    const categories =
+      CATEGORIES_PAR_DEFAUT[demande.boutique.typeActivite] ||
+      CATEGORIES_PAR_DEFAUT.autre;
+
+    await CategoryModel.create(
+      categories.map((nom, index) => ({
+        shopId: boutique._id,
+        nom,
+        ordre: index,
+      })),
+      opts
+    );
+
+    // ══ 5. CLOTURE DE LA DEMANDE ══════════════════════════════════
+    await SignupRequestModel.updateOne(
+      { _id: demande._id },
+      {
+        statut: SIGNUP_STATUS.APPROVED,
+        traiteePar: req.user.id,
+        traiteeLe: new Date(),
+        shopIdCree: boutique._id,
+      },
+      opts
+    );
+  };
+
+  const topologyType = mongoose.connection?.client?.topology?.description?.type;
+  const supportsTransactions =
+    topologyType === "ReplicaSetWithPrimary" || topologyType === "Sharded";
+
+  if (supportsTransactions) {
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await executerEtapes(session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  } else {
+    try {
+      await executerEtapes(null);
+    } catch (err) {
+      // Nettoyage compensatoire si une etape echoue en mode standalone
+      if (factureCreee?._id) await PlatformInvoiceModel.deleteOne({ _id: factureCreee._id }).catch(() => {});
+      if (adminCree?._id) await UserModel.deleteOne({ _id: adminCree._id }).catch(() => {});
+      if (boutiqueCreee?._id) {
+        await CategoryModel.deleteMany({ shopId: boutiqueCreee._id }).catch(() => {});
+        await ShopModel.deleteOne({ _id: boutiqueCreee._id }).catch(() => {});
       }
-
-      const [boutique] = await ShopModel.create(
-        [{
-          nom: demande.boutique.nom,
-          typeActivite: demande.boutique.typeActivite,
-          adresse: demande.boutique.adresse,
-          ville: demande.boutique.ville,
-          telephone: demande.proprietaire.telephone,
-          email: demande.proprietaire.email,
-          statut: SHOP_STATUS.ACTIVE,
-          planId: plan._id,
-          cycleFacturation: demande.abonnement.cycle,
-          jourPrelevement: demande.abonnement.jourPrelevement,
-          dateDebutAbonnement: maintenant,
-          dateProchainRenouvellement: prochainRenouvellement,
-          compteurs: { utilisateurs: 1, produits: 0, stockageMo: 0 },
-        }],
-        { session }
-      );
-      boutiqueCreee = boutique;
-
-      // ══ 2. COMPTE ADMINISTRATEUR ══════════════════════════════════
-      const [admin] = await UserModel.create(
-        [{
-          nom: demande.proprietaire.nomComplet,
-          email: demande.proprietaire.email,
-          telephone: demande.proprietaire.telephone,
-          /**
-           * On impose le mot de passe TEMPORAIRE (et non celui choisi par le
-           * demandeur) : l'email d'activation reste ainsi exploitable meme si
-           * le proprietaire a oublie ce qu'il avait saisi des semaines plus tot.
-           * Le hook pre-save du modele le hache automatiquement.
-           */
-          passwordHash: motDePasseTemporaire,
-          role: SHOP_ROLES.ADMIN,
-          shopId: boutique._id,
-          permissions: DEFAULT_ROLE_PERMISSIONS[SHOP_ROLES.ADMIN],
-          doitChangerMotDePasse: true,   // force l'ecran de premiere connexion
-          actif: true,
-        }],
-        { session }
-      );
-      adminCree = admin;
-
-      await ShopModel.updateOne(
-        { _id: boutique._id },
-        { proprietaireId: admin._id },
-        { session }
-      );
-
-      // ══ 3. PREMIERE FACTURE D'ABONNEMENT ══════════════════════════
-      const montant =
-        demande.abonnement.cycle === "yearly"
-          ? Math.round(plan.prix * 12 * (1 - (plan.remiseAnnuellePourcent || 0) / 100))
-          : plan.prix;
-
-      const echeance = new Date(maintenant);
-      echeance.setDate(demande.abonnement.jourPrelevement);
-      // Si le jour choisi est deja passe ce mois-ci, on vise le mois suivant
-      if (echeance < maintenant) echeance.setMonth(echeance.getMonth() + 1);
-
-      await PlatformInvoiceModel.create(
-        [{
-          numero: await PlatformInvoiceModel.genererNumero(),
-          shopId: boutique._id,
-          shopNom: boutique.nom,
-          planId: plan._id,
-          planNom: plan.nom,
-          periodeLibelle: maintenant.toLocaleDateString("fr-FR", {
-            month: "short",
-            year: "numeric",
-          }),
-          periodeDebut: maintenant,
-          periodeFin: prochainRenouvellement,
-          montant,
-          devise: plan.devise,
-          statut: "en_attente",
-          dateEcheance: echeance,
-        }],
-        { session }
-      );
-
-      // ══ 4. CATEGORIES PAR DEFAUT ══════════════════════════════════
-      const categories =
-        CATEGORIES_PAR_DEFAUT[demande.boutique.typeActivite] ||
-        CATEGORIES_PAR_DEFAUT.autre;
-
-      await CategoryModel.create(
-        categories.map((nom, index) => ({
-          shopId: boutique._id,
-          nom,
-          ordre: index,
-        })),
-        { session }
-      );
-
-      // ══ 5. CLOTURE DE LA DEMANDE ══════════════════════════════════
-      await SignupRequestModel.updateOne(
-        { _id: demande._id },
-        {
-          statut: SIGNUP_STATUS.APPROVED,
-          traiteePar: req.user.id,
-          traiteeLe: new Date(),
-          shopIdCree: boutique._id,
-        },
-        { session }
-      );
-    });
-  } finally {
-    await session.endSession();
+      throw err;
+    }
   }
 
   /**

@@ -2,6 +2,7 @@ import { Camera, CameraOff, RefreshCw, Search, ShoppingCart, Trash2 } from "luci
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Button from "@/components/ui/Button.jsx";
+import { useActiveFeatures } from "@/core/hooks/useActiveFeatures.js";
 import { formatMoney } from "@/core/utils/formatMoney.js";
 import CustomerPicker from "../components/CustomerPicker.jsx";
 import ReceiptModal from "../components/ReceiptModal.jsx";
@@ -32,6 +33,8 @@ export default function MobilePosPage() {
   const [scanMessage, setScanMessage] = useState("");
   const videoRef = useRef(null);
   const lastScanRef = useRef({ code: "", at: 0 });
+  const { isFeatureEnabled } = useActiveFeatures();
+  const scannerEnabled = isFeatureEnabled("barcode_scanner_web", true);
 
   const catalogQuery = usePosCatalog();
   const checkout = useCheckout();
@@ -241,21 +244,23 @@ export default function MobilePosPage() {
             ))}
           </div>
 
-          <button
-            type="button"
-            aria-expanded={scannerOpen}
-            onClick={() => setScannerOpen((current) => !current)}
-            className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700"
-          >
-            {scannerOpen ? (
-              <CameraOff className="h-4 w-4" aria-hidden="true" />
-            ) : (
-              <Camera className="h-4 w-4" aria-hidden="true" />
-            )}
-            {scannerOpen ? "Fermer le scanner" : "Scanner un code-barres"}
-          </button>
+          {scannerEnabled && (
+            <button
+              type="button"
+              aria-expanded={scannerOpen}
+              onClick={() => setScannerOpen((current) => !current)}
+              className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700"
+            >
+              {scannerOpen ? (
+                <CameraOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Camera className="h-4 w-4" aria-hidden="true" />
+              )}
+              {scannerOpen ? "Fermer le scanner" : "Scanner un code-barres"}
+            </button>
+          )}
 
-          {scannerOpen && (
+          {scannerEnabled && scannerOpen && (
             <div className="mb-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               {cameraSupported ? (
                 <video

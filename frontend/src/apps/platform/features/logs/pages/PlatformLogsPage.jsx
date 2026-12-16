@@ -47,13 +47,39 @@ const longDateFormat = new Intl.DateTimeFormat("fr-FR", {
 const eventLabels = {
   "auth.login_failed": "Tentative de connexion échouée",
   "auth.login_success": "Connexion réussie",
+  "auth.logout": "Déconnexion",
+  "auth.password_changed": "Mot de passe modifié",
   "ip.blocked": "Adresse IP bloquée",
   "ip.unblocked": "Adresse IP débloquée",
   "platform_settings.updated": "Paramètres plateforme modifiés",
   "feature_flag.updated": "Feature flag modifié",
+  "shop.created": "Boutique créée",
+  "shop.updated": "Boutique mise à jour",
+  "shop.imported": "Importation de boutiques",
   "shop.frozen": "Boutique gelée",
+  "shop.unfrozen": "Boutique dégelée",
   "shop.banned": "Boutique bannie",
   "shop.status_changed": "Statut de boutique modifié",
+  "signup.approved": "Demande d’inscription approuvée",
+  "signup.rejected": "Demande d’inscription rejetée",
+  "signup.info_requested": "Informations complémentaires demandées",
+  "invoice.created": "Facture boutique émise",
+  "invoice.status_updated": "Statut de facture modifié",
+  "invoice.verified": "Authenticité de facture vérifiée",
+  "plan.created": "Plan tarifaire créé",
+  "plan.updated": "Plan tarifaire modifié",
+  "broadcast.sent": "Notification globale envoyée",
+};
+
+const targetLabels = {
+  PlatformInvoice: "Facture",
+  SignupRequest: "Inscription",
+  Shop: "Boutique",
+  FeatureFlag: "Feature flag",
+  PlatformSettings: "Paramètres",
+  PlatformPlan: "Plan",
+  Security: "Sécurité",
+  User: "Utilisateur",
 };
 
 function getId(item) {
@@ -77,11 +103,25 @@ function formatAction(action = "") {
   );
 }
 
+function formatShopLabel(shop) {
+  if (!shop) return "";
+  if (typeof shop === "object") {
+    return [shop.nom, shop.code ? `(${shop.code})` : ""].filter(Boolean).join(" ");
+  }
+  return "";
+}
+
 function getLogSummary(log) {
   const details = [];
   if (log.auteurNom) details.push(log.auteurNom);
-  if (log.cible) details.push(log.cible);
-  if (log.cibleId) details.push(log.cibleId);
+  const shopLabel = formatShopLabel(log.shopId);
+  if (shopLabel) {
+    details.push(shopLabel);
+  } else if (log.cible) {
+    const label = targetLabels[log.cible] || log.cible;
+    const shortId = log.cibleId ? `#${String(log.cibleId).slice(-6)}` : "";
+    details.push([label, shortId].filter(Boolean).join(" "));
+  }
   if (log.ip) details.push(`IP ${log.ip}`);
   return details.join(" · ");
 }
@@ -162,6 +202,7 @@ function toApiDate(value, endOfDay = false) {
 
 export default function PlatformLogsPage() {
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(15);
   const [severity, setSeverity] = useState("");
   const [actionSearch, setActionSearch] = useState("");
   const [debouncedAction, setDebouncedAction] = useState("");
@@ -179,7 +220,7 @@ export default function PlatformLogsPage() {
 
   const logsQuery = usePlatformLogs({
     page,
-    limit: 10,
+    limit,
     severite: severity,
     action: debouncedAction,
     shopId,
@@ -622,18 +663,20 @@ export default function PlatformLogsPage() {
             </div>
           ) : (
             <>
-              <div className="hidden grid-cols-[110px_minmax(0,1fr)_90px] gap-3 border-b border-slate-100 px-4 py-2.5 text-xs font-medium text-slate-400 sm:grid sm:px-5">
+              <div className="hidden grid-cols-[110px_minmax(0,1fr)_90px_44px] gap-3 border-b border-slate-100 px-4 py-2.5 text-xs font-medium text-slate-400 sm:grid sm:px-5">
                 <span>Horodatage</span>
                 <span>Événement</span>
                 <span>Sévérité</span>
+                <span className="sr-only">Détail</span>
               </div>
               <ol aria-label="Événements du journal d’audit" className="divide-y divide-slate-100">
                 {logs.map((log) => {
                   const badge = severityBadge(log.severite);
                   return (
                     <li
-                      className="grid gap-2 px-4 py-3 sm:grid-cols-[110px_minmax(0,1fr)_90px] sm:items-center sm:gap-3 sm:px-5"
+                      className="grid cursor-pointer gap-2 px-4 py-3 transition hover:bg-slate-50/80 sm:grid-cols-[110px_minmax(0,1fr)_90px_44px] sm:items-center sm:gap-3 sm:px-5"
                       key={log._id || `${log.action}-${log.createdAt}`}
+                      onClick={() => setSelectedLog(log)}
                     >
                       <time
                         className="font-mono text-[11px] text-slate-400"
@@ -642,7 +685,7 @@ export default function PlatformLogsPage() {
                         {formatDate(log.createdAt)}
                       </time>
                       <div className="min-w-0">
-                        <p className="break-words text-sm text-slate-700">
+                        <p className="break-words text-sm font-medium text-slate-800">
                           {formatAction(log.action)}
                         </p>
                         {getLogSummary(log) && (
@@ -654,34 +697,64 @@ export default function PlatformLogsPage() {
                       <span className={`w-fit rounded px-2 py-0.5 text-xs font-medium ${badge.className}`}>
                         {badge.label}
                       </span>
+                      <button
+                        aria-label="Voir le détail de l’événement"
+                        className="justify-self-end rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-platform-700"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedLog(log);
+                        }}
+                        type="button"
+                      >
+                        <Eye aria-hidden="true" className="h-4 w-4" />
+                      </button>
                     </li>
                   );
                 })}
               </ol>
               {pagination && pagination.total > 0 && (
-                <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 sm:px-5">
-                  <span>
-                    {pagination.total} événement{pagination.total === 1 ? "" : "s"} · Page{" "}
-                    {pagination.page} sur {totalPages}
-                  </span>
-                  <div className="flex gap-1">
+                <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-500 sm:px-5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>
+                      {pagination.total} événement{pagination.total === 1 ? "" : "s"} · Page{" "}
+                      <strong className="text-slate-700">{pagination.page}</strong> sur{" "}
+                      <strong className="text-slate-700">{totalPages}</strong>
+                    </span>
+                    <select
+                      aria-label="Événements par page"
+                      className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700"
+                      onChange={(e) => {
+                        setLimit(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      value={limit}
+                    >
+                      <option value={10}>10 / page</option>
+                      <option value={15}>15 / page</option>
+                      <option value={25}>25 / page</option>
+                      <option value={50}>50 / page</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-1">
                     <button
                       aria-label="Page précédente"
-                      className="rounded-md p-1.5 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                       disabled={page <= 1 || logsQuery.isFetching}
                       onClick={() => setPage((current) => Math.max(1, current - 1))}
                       type="button"
                     >
-                      <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+                      <ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                      Préc.
                     </button>
                     <button
                       aria-label="Page suivante"
-                      className="rounded-md p-1.5 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
                       disabled={page >= totalPages || logsQuery.isFetching}
                       onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                       type="button"
                     >
-                      <ChevronRight aria-hidden="true" className="h-4 w-4" />
+                      Suiv.
+                      <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </footer>

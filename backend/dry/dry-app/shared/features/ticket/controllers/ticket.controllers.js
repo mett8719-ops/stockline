@@ -48,7 +48,7 @@ function peutAcceder(req, ticket, pourModifier = false) {
 
 /** GET /tickets — Liste adaptee au role de l'appelant. */
 const list = asyncHandler(async (req, res) => {
-  const { page, limit, statut, priorite, q } = req.validated.query;
+  const { page, limit, statut, priorite, categorie, q } = req.validated.query;
 
   const filtre = {};
 
@@ -62,6 +62,7 @@ const list = asyncHandler(async (req, res) => {
 
   if (statut) filtre.statut = statut;
   if (priorite) filtre.priorite = priorite;
+  if (categorie) filtre.categorie = categorie;
 
   if (q) {
     const conditionsRecherche = [
@@ -69,21 +70,27 @@ const list = asyncHandler(async (req, res) => {
       { reference: { $regex: q, $options: "i" } },
     ];
 
-    // Côté plateforme : recherche également insensible à la casse sur le nom de la boutique
+    // Côté plateforme : recherche également insensible à la casse sur le nom ou l'auteur
     if (req.user.isPlatform) {
       conditionsRecherche.push({ shopNom: { $regex: q, $options: "i" } });
+      conditionsRecherche.push({ auteurNom: { $regex: q, $options: "i" } });
     }
 
     filtre.$or = conditionsRecherche;
   }
 
+  const ticketsQuery = TicketModel.find(filtre)
+    // Les ouverts et les urgents en premier
+    .sort({ statut: 1, priorite: -1, createdAt: -1 })
+    .skip((page - 1) * limit)
+    .limit(limit);
+
+  if (typeof ticketsQuery.populate === "function") {
+    ticketsQuery.populate("shopId", "nom code");
+  }
+
   const [tickets, total, compteurs] = await Promise.all([
-    TicketModel.find(filtre)
-      // Les ouverts et les urgents en premier
-      .sort({ statut: 1, priorite: -1, createdAt: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean(),
+    ticketsQuery.lean(),
 
     TicketModel.countDocuments(filtre),
 
@@ -113,7 +120,9 @@ const list = asyncHandler(async (req, res) => {
 
 /** GET /tickets/:id — Ticket et son fil de discussion. */
 const getOne = asyncHandler(async (req, res) => {
-  const ticket = await TicketModel.findById(req.validated.params.id).lean();
+  const ticket = await TicketModel.findById(req.validated.params.id)
+    .populate("shopId", "nom code")
+    .lean();
   if (!ticket) throw AppError.notFound("Ticket introuvable");
 
   // 404 et non 403 : on ne confirme pas l'existence d'un ticket inaccessible

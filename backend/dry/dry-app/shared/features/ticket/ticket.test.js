@@ -49,6 +49,7 @@ describe("Tests unitaires — Recherche par nom de boutique dans GET /tickets", 
       { sujet: { $regex: "boutique maman", $options: "i" } },
       { reference: { $regex: "boutique maman", $options: "i" } },
       { shopNom: { $regex: "boutique maman", $options: "i" } },
+      { auteurNom: { $regex: "boutique maman", $options: "i" } },
     ]);
   });
 

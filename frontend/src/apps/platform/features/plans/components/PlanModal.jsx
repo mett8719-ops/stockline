@@ -127,7 +127,7 @@ export default function PlanModal({
               className="block text-sm font-medium text-slate-700"
               htmlFor="plan-price"
             >
-              Prix (CDF)
+              Prix (FCFA)
             </label>
             <input
               className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-platform-500 focus:outline-none focus:ring-2 focus:ring-platform-500/20"

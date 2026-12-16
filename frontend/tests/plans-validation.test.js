@@ -52,7 +52,7 @@ describe("ET-05 — Validation et helpers Plans tarifaires", () => {
   });
 
   it("formate les prix, cycles et quotas", () => {
-    assert.equal(formatPlanPrice(15000), "15\u202f000 CDF");
+    assert.equal(formatPlanPrice(15000), "15\u202f000 FCFA");
     assert.equal(formatCycleLabel("monthly"), "mensuel");
     assert.equal(formatCycleLabel("yearly"), "annuel");
     assert.equal(

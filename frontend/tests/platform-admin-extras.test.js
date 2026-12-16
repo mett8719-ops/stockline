@@ -16,7 +16,7 @@ import {
 
 describe("Platform Invoices, Tickets & Notifications Broadcast", () => {
   it("formatCdf et getInvoiceStatusMeta formatent correctement les factures", () => {
-    assert.match(formatCdf(45000), /45[\s\u00a0\u202f]?000 CDF/);
+    assert.match(formatCdf(45000), /45[\s\u00a0\u202f]?000 FCFA/);
     assert.equal(getInvoiceStatusMeta("paye").label, "Payé");
     assert.equal(getInvoiceStatusMeta("en_retard").label, "En retard");
     assert.equal(getInvoiceStatusMeta("en_attente").label, "En attente");

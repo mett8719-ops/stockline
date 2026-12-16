@@ -39,7 +39,8 @@ function formatMoneyPdf(amount, devise = "XAF") {
   const formatted = Math.round(n)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-  return `${formatted} ${devise}`;
+  const label = devise === "XAF" ? "FCFA" : devise || "FCFA";
+  return `${formatted} ${label}`;
 }
 
 function formatDatePdf(value) {
@@ -291,36 +292,35 @@ async function generatePlatformInvoicePdfBuffer(invoice, shop) {
         .text(invoice.notes, 48, y + 14, { width: pageWidth });
     }
 
-    // ── Sceau d'authenticité & QR Code en bas de page ──
-    const sealY = 665;
+    // ── Sceau d'authenticité discret en pied de page ──
+    const sealY = 720;
     doc
-      .roundedRect(48, sealY, pageWidth, 102, 8)
-      .lineWidth(1)
-      .strokeColor("#CBD5E1")
+      .moveTo(48, sealY - 6)
+      .lineTo(48 + pageWidth, sealY - 6)
+      .lineWidth(0.5)
+      .strokeColor("#E2E8F0")
       .stroke();
 
-    doc.image(qrBuffer, 60, sealY + 11, { width: 80, height: 80 });
+    doc.image(qrBuffer, 48, sealY, { width: 42, height: 42 });
 
     doc
-      .fillColor("#0F172A")
-      .font("Helvetica-Bold")
-      .fontSize(10)
-      .text("Document certifié & authentifiable Stockline Africa", 154, sealY + 16);
-    doc
-      .fillColor("#475569")
+      .fillColor("#64748B")
       .font("Helvetica")
-      .fontSize(8.5)
-      .text(
-        "Scannez ce QR code ou saisissez le numéro et la signature numérique dans la console de vérification Stockline pour confirmer l'authenticité et l'intégrité de cette facture.",
-        154,
-        sealY + 33,
-        { width: 375 },
-      );
+      .fontSize(7.5)
+      .text("Document certifié Stockline Africa · Vérifiable par QR Code", 98, sealY + 7);
     doc
-      .fillColor("#2563EB")
+      .fillColor("#334155")
       .font("Helvetica-Bold")
-      .fontSize(9.5)
-      .text(`Certificat : ${signature}`, 154, sealY + 72);
+      .fontSize(8)
+      .text(`Réf. certificat : ${signature}`, 98, sealY + 20);
+    doc
+      .fillColor("#94A3B8")
+      .font("Helvetica")
+      .fontSize(7.5)
+      .text(`Stockline Africa · Facture ${invoice.numero}`, 320, sealY + 14, {
+        width: 227,
+        align: "right",
+      });
 
     doc.end();
   });

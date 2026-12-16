@@ -6,12 +6,15 @@ export function computeDaysOverdue(dateEcheance, now = Date.now()) {
   return Math.max(0, Math.floor((now - ts) / 864e5));
 }
 
-/** Formate un montant en CDF, sans décimales. */
-export function formatCdf(amount) {
+/** Formate un montant en FCFA, sans décimales. */
+export function formatCdf(amount, devise = "FCFA") {
   if (typeof amount !== "number" || !Number.isFinite(amount)) return "—";
-  return new Intl.NumberFormat("fr-FR", {
-    maximumFractionDigits: 0,
-  }).format(amount) + " CDF";
+  const label = devise === "XAF" ? "FCFA" : devise || "FCFA";
+  return (
+    new Intl.NumberFormat("fr-FR", {
+      maximumFractionDigits: 0,
+    }).format(amount) + ` ${label}`
+  );
 }
 
 const shortDateFmt = new Intl.DateTimeFormat("fr-FR", {

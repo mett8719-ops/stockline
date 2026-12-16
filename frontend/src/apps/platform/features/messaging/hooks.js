@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/core/hooks/useAuth.js";
 import { getSocket } from "@/core/socket.js";
 import {
+  createSupportConversation,
   fetchConversationMessages,
   fetchConversations,
   sendConversationMessage,
@@ -24,6 +25,18 @@ export function useConversationMessages(conversationId) {
     enabled: Boolean(conversationId),
     refetchInterval: 8_000,
     staleTime: 5_000,
+  });
+}
+
+export function useCreateSupportConversation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createSupportConversation,
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: ["platform", "messaging", "conversations"],
+      });
+    },
   });
 }
 

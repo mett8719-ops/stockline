@@ -53,6 +53,8 @@ const replySchema = z
 const listTicketsQuery = paginationQuery.extend({
   statut: z.enum(Object.values(TICKET_STATUS)).optional(),
   priorite: z.enum(Object.values(TICKET_PRIORITY)).optional(),
+  categorie: z.enum(["technique", "facturation", "formation", "quota", "autre"]).optional(),
+  q: z.string().trim().max(100).optional(),
 });
 
 const ticketResponse = registerSchema(
@@ -140,6 +142,9 @@ const createConversationSchema = z
     type: z.enum(["direct", "groupe", "support"]),
     participantIds: z.array(objectId).max(50).default([]).openapi({
       description: "Ignore pour une conversation de type `support`",
+    }),
+    shopId: objectId.optional().openapi({
+      description: "Requis cote plateforme pour initier une conversation `support` avec une boutique",
     }),
     titre: safeText(150).optional(),
   })

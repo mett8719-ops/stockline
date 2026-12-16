@@ -59,6 +59,7 @@ const listAuditLogs = asyncHandler(async (req, res) => {
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
+      .populate("shopId", "nom code")
       .lean(),
 
     AuditLogModel.countDocuments(filtre),
@@ -69,6 +70,7 @@ const listAuditLogs = asyncHandler(async (req, res) => {
     })
       .sort({ createdAt: -1 })
       .limit(5)
+      .populate("shopId", "nom code")
       .lean(),
 
     UserModel.countDocuments({

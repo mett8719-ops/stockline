@@ -13,6 +13,14 @@ export async function fetchConversationMessages(conversationId, params = { page:
   return data;
 }
 
+export async function createSupportConversation(payload) {
+  const { data } = await apiClient.post("/messaging/conversations", {
+    type: "support",
+    ...payload,
+  });
+  return data;
+}
+
 export async function sendConversationMessage({ conversationId, texte }) {
   const { data } = await apiClient.post(
     `/messaging/conversations/${encodeURIComponent(conversationId)}/messages`,

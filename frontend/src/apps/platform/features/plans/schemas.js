@@ -51,9 +51,10 @@ export const planFormSchema = z.object({
   fonctionnalites: z.array(z.string()),
 });
 
-export function formatPlanPrice(price) {
-  if (typeof price !== "number" || !Number.isFinite(price)) return "0 CDF";
-  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(price)} CDF`;
+export function formatPlanPrice(price, devise = "FCFA") {
+  const label = devise === "XAF" ? "FCFA" : devise || "FCFA";
+  if (typeof price !== "number" || !Number.isFinite(price)) return `0 ${label}`;
+  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(price)} ${label}`;
 }
 
 export function formatCycleLabel(cycle) {

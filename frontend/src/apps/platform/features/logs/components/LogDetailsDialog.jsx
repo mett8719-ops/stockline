@@ -12,17 +12,82 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", {
   timeStyle: "short",
 });
 
+const eventLabels = {
+  "auth.login_failed": "Tentative de connexion échouée",
+  "auth.login_success": "Connexion réussie",
+  "auth.logout": "Déconnexion",
+  "auth.password_changed": "Mot de passe modifié",
+  "ip.blocked": "Adresse IP bloquée",
+  "ip.unblocked": "Adresse IP débloquée",
+  "platform_settings.updated": "Paramètres plateforme modifiés",
+  "feature_flag.updated": "Feature flag modifié",
+  "shop.created": "Boutique créée",
+  "shop.updated": "Boutique mise à jour",
+  "shop.imported": "Importation de boutiques",
+  "shop.frozen": "Boutique gelée",
+  "shop.unfrozen": "Boutique dégelée",
+  "shop.banned": "Boutique bannie",
+  "shop.status_changed": "Statut de boutique modifié",
+  "signup.approved": "Demande d’inscription approuvée",
+  "signup.rejected": "Demande d’inscription rejetée",
+  "signup.info_requested": "Informations complémentaires demandées",
+  "invoice.created": "Facture boutique émise",
+  "invoice.status_updated": "Statut de facture modifié",
+  "invoice.verified": "Authenticité de facture vérifiée",
+  "plan.created": "Plan tarifaire créé",
+  "plan.updated": "Plan tarifaire modifié",
+  "broadcast.sent": "Notification globale envoyée",
+};
+
+const targetLabels = {
+  PlatformInvoice: "Facture plateforme",
+  SignupRequest: "Demande d’inscription",
+  Shop: "Boutique",
+  FeatureFlag: "Feature flag",
+  PlatformSettings: "Paramètres plateforme",
+  PlatformPlan: "Plan tarifaire",
+  Security: "Sécurité",
+  User: "Utilisateur",
+};
+
 function formatDate(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Date inconnue" : dateFormat.format(date);
 }
 
 function formatAction(action = "") {
-  return action
-    .split(/[._]/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  return (
+    eventLabels[action] ||
+    action
+      .split(/[._]/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+  );
+}
+
+function formatShop(shop) {
+  if (!shop) return "Événement plateforme";
+  if (typeof shop === "object") {
+    return [shop.nom, shop.code ? `(${shop.code})` : ""].filter(Boolean).join(" ") || "Boutique";
+  }
+  return String(shop);
+}
+
+function formatTarget(cible, cibleId) {
+  const label = targetLabels[cible] || cible;
+  if (!label && !cibleId) return "—";
+  if (!cibleId) return label;
+  const shortId = String(cibleId).length > 10 ? `#${String(cibleId).slice(-6)}` : String(cibleId);
+  return `${label} · ${shortId}`;
+}
+
+function formatContextValue(val) {
+  if (val === undefined || val === null) return null;
+  if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+    return String(val);
+  }
+  return JSON.stringify(val, null, 2);
 }
 
 export default function LogDetailsDialog({ log, onClose }) {
@@ -90,7 +155,7 @@ export default function LogDetailsDialog({ log, onClose }) {
             <div>
               <dt className="text-xs font-medium text-slate-500">Cible</dt>
               <dd className="mt-1 break-words text-sm text-slate-900">
-                {[log.cible, log.cibleId].filter(Boolean).join(" · ") || "—"}
+                {formatTarget(log.cible, log.cibleId)}
               </dd>
             </div>
             <div>
@@ -100,11 +165,42 @@ export default function LogDetailsDialog({ log, onClose }) {
               </dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-xs font-medium text-slate-500">Boutique</dt>
-              <dd className="mt-1 break-all font-mono text-sm text-slate-900">
-                {log.shopId || "Événement plateforme"}
+              <dt className="text-xs font-medium text-slate-500">Boutique concernée</dt>
+              <dd className="mt-1 break-words text-sm font-medium text-slate-900">
+                {formatShop(log.shopId)}
               </dd>
             </div>
+            {(log.avant || log.apres || log.details) && (
+              <div className="sm:col-span-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <dt className="text-xs font-semibold text-slate-700">
+                  Contexte &amp; changements
+                </dt>
+                {log.avant && (
+                  <div className="text-xs">
+                    <span className="font-medium text-slate-500">Avant : </span>
+                    <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] text-slate-700">
+                      {formatContextValue(log.avant)}
+                    </pre>
+                  </div>
+                )}
+                {log.apres && (
+                  <div className="text-xs">
+                    <span className="font-medium text-slate-500">Après : </span>
+                    <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] text-slate-700">
+                      {formatContextValue(log.apres)}
+                    </pre>
+                  </div>
+                )}
+                {log.details && (
+                  <div className="text-xs">
+                    <span className="font-medium text-slate-500">Détails : </span>
+                    <pre className="mt-1 overflow-x-auto rounded bg-white p-2 font-mono text-[11px] text-slate-700">
+                      {formatContextValue(log.details)}
+                    </pre>
+                  </div>
+                )}
+              </div>
+            )}
           </dl>
         </section>
       </div>

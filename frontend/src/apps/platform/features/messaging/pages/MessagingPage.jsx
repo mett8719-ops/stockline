@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Reply, Search, Send, Shield, SmilePlus, X } from "lucide-react";
+import { Reply, Search, Send, Shield, SmilePlus, SquarePen, X } from "lucide-react";
+import { parseApiError } from "@/core/api/errors.js";
+import { usePlatformShops } from "../../shared/hooks.js";
 import {
   useConversationMessages,
   useConversations,
+  useCreateSupportConversation,
   usePlatformConversationRealtime,
   useSendMessage,
 } from "../hooks.js";
@@ -177,9 +180,153 @@ function MessageBubble({
   );
 }
 
+function NewConversationModal({ onClose, onCreated }) {
+  const [shopId, setShopId] = useState("");
+  const [titre, setTitre] = useState("");
+  const [firstMessage, setFirstMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const shopsQuery = usePlatformShops({ page: 1, limit: 100, enabled: true });
+  const createMutation = useCreateSupportConversation();
+  const sendMutation = useSendMessage();
+  const shops = shopsQuery.data?.shops || [];
+  const isPending = createMutation.isPending || sendMutation.isPending;
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setErrorMessage("");
+    if (!shopId) {
+      setErrorMessage("Sélectionnez une boutique destinataire.");
+      return;
+    }
+    try {
+      const res = await createMutation.mutateAsync({
+        shopId,
+        titre: titre.trim() || undefined,
+      });
+      const conv = res?.data ?? res;
+      const convId = conv?._id ?? conv?.id;
+      if (convId && firstMessage.trim()) {
+        await sendMutation.mutateAsync({
+          conversationId: convId,
+          texte: firstMessage.trim(),
+        });
+      }
+      onCreated(convId);
+    } catch (error) {
+      setErrorMessage(parseApiError(error).message);
+    }
+  }
+
+  return (
+    <div
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+      role="dialog"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 className="text-base font-semibold text-slate-900">Nouveau message</h3>
+            <p className="text-xs text-slate-500">
+              Démarrer ou reprendre une conversation avec une boutique.
+            </p>
+          </div>
+          <button
+            aria-label="Fermer"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            disabled={isPending}
+            onClick={onClose}
+            type="button"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form className="mt-4 space-y-3" onSubmit={handleSubmit}>
+          {errorMessage && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+              {errorMessage}
+            </p>
+          )}
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-700">
+              Boutique destinataire *
+            </span>
+            <select
+              className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-platform-500 focus:outline-none"
+              disabled={shopsQuery.isPending || isPending}
+              onChange={(e) => setShopId(e.target.value)}
+              required
+              value={shopId}
+            >
+              <option value="">
+                {shopsQuery.isPending ? "Chargement des boutiques..." : "Choisir une boutique..."}
+              </option>
+              {shops.map((s) => (
+                <option key={s._id ?? s.id} value={s._id ?? s.id}>
+                  {s.code ? `${s.code} · ` : ""}{s.nom}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-700">
+              Objet (optionnel)
+            </span>
+            <input
+              className="h-10 w-full rounded-lg border border-slate-200 px-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-platform-500 focus:outline-none"
+              disabled={isPending}
+              onChange={(e) => setTitre(e.target.value)}
+              placeholder="ex. Suivi d'activation ou facturation"
+              type="text"
+              value={titre}
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-slate-700">
+              Premier message (optionnel)
+            </span>
+            <textarea
+              className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-platform-500 focus:outline-none"
+              disabled={isPending}
+              onChange={(e) => setFirstMessage(e.target.value)}
+              placeholder="Bonjour, comment pouvons-nous vous aider ?"
+              rows={3}
+              value={firstMessage}
+            />
+          </label>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              className="h-9 rounded-lg border border-slate-200 px-3.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              disabled={isPending}
+              onClick={onClose}
+              type="button"
+            >
+              Annuler
+            </button>
+            <button
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-platform-600 px-4 text-xs font-semibold text-white hover:bg-platform-700 disabled:opacity-50"
+              disabled={isPending || !shopId}
+              type="submit"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {isPending ? "Ouverture..." : "Démarrer"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function MessagingPage() {
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
+  const [newModalOpen, setNewModalOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [replyTo, setReplyTo] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
@@ -258,7 +405,18 @@ export default function MessagingPage() {
         {/* Left column — Conversations */}
         <div className="flex flex-col border-b border-slate-200/80 lg:col-span-4 lg:border-r lg:border-b-0">
           <div className="border-b border-slate-100 p-4">
-            <p className="text-xs font-medium text-slate-500">Conversations avec les tenants</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-slate-500">Conversations avec les tenants</p>
+              <button
+                type="button"
+                onClick={() => setNewModalOpen(true)}
+                title="Nouveau message"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-platform-600 px-2.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-platform-700"
+              >
+                <SquarePen className="h-3.5 w-3.5" />
+                Nouveau
+              </button>
+            </div>
 
             <div className="relative mt-3">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -439,6 +597,19 @@ export default function MessagingPage() {
           )}
         </div>
       </div>
+
+      {newModalOpen && (
+        <NewConversationModal
+          onClose={() => setNewModalOpen(false)}
+          onCreated={(convId) => {
+            setNewModalOpen(false);
+            if (convId) {
+              setSelectedId(convId);
+              setReplyTo(null);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

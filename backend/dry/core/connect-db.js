@@ -18,13 +18,21 @@ const connectDB = async () => {
   try {
     mongoose.set("strictQuery", true);
 
-    const conn = await mongoose.connect(process.env.MONGO_URI, {
+    const uri = process.env.MONGO_URI || "";
+    const connectOptions = {
       maxPoolSize: Number(process.env.MONGO_POOL_SIZE || 20),
       minPoolSize: 2,
       serverSelectionTimeoutMS: 10000,
       socketTimeoutMS: 45000,
       autoIndex: process.env.NODE_ENV !== "production",
-    });
+    };
+
+    // MongoDB standalone local ne supporte pas retryWrites ; on le desactive si non specifie
+    if (!uri.startsWith("mongodb+srv://") && !uri.includes("retryWrites=")) {
+      connectOptions.retryWrites = false;
+    }
+
+    const conn = await mongoose.connect(uri, connectOptions);
 
     console.log(
       `MongoDB connecte : ${conn.connection.name} sur ${conn.connection.host}`.green

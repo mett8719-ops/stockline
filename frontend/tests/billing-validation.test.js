@@ -11,10 +11,10 @@ import {
 } from "../src/apps/platform/features/billing/schemas.js";
 
 describe("ET-04 — Validation et helpers Abonnements & Facturation", () => {
-  it("formatCdf formate correctement les montants CDF", () => {
-    assert.equal(formatCdf(7_100_000), "7\u202f100\u202f000 CDF");
-    assert.equal(formatCdf(45_000), "45\u202f000 CDF");
-    assert.equal(formatCdf(0), "0 CDF");
+  it("formatCdf formate correctement les montants FCFA", () => {
+    assert.equal(formatCdf(7_100_000), "7\u202f100\u202f000 FCFA");
+    assert.equal(formatCdf(45_000), "45\u202f000 FCFA");
+    assert.equal(formatCdf(0), "0 FCFA");
     assert.equal(formatCdf(null), "—");
     assert.equal(formatCdf(Number.NaN), "—");
   });

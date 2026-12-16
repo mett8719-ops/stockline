@@ -70,6 +70,8 @@ export default function ShopsPage() {
   const isSuperAdmin = user?.role === "super_admin";
 
   const [search, setSearch] = useState("");
+  const [statutFilter, setStatutFilter] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
   const [page, setPage] = useState(1);
   const [openMenuShopId, setOpenMenuShopId] = useState(null);
   const [freezeShop, setFreezeShop] = useState(null);
@@ -83,6 +85,8 @@ export default function ShopsPage() {
     page,
     limit: 20,
     ...(debouncedSearch ? { q: debouncedSearch } : {}),
+    ...(statutFilter ? { statut: statutFilter } : {}),
+    ...(planFilter ? { planId: planFilter } : {}),
   });
   const plansQuery = usePlatformPlans();
   const updateStatusMutation = useUpdateShopStatus();
@@ -270,8 +274,8 @@ export default function ShopsPage() {
       )}
 
       <div className="overflow-visible rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <div className="relative max-w-sm">
+        <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="relative min-w-[220px] flex-1 max-w-sm">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
@@ -288,6 +292,54 @@ export default function ShopsPage() {
               value={search}
             />
           </div>
+
+          <select
+            aria-label="Filtrer par statut"
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-platform-500"
+            value={statutFilter}
+            onChange={(e) => {
+              setStatutFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Statut : Tous</option>
+            <option value="active">Actif</option>
+            <option value="frozen">Gelé</option>
+            <option value="suspended">Suspendu</option>
+            <option value="banned">Banni</option>
+          </select>
+
+          <select
+            aria-label="Filtrer par plan"
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-platform-500"
+            value={planFilter}
+            onChange={(e) => {
+              setPlanFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">Plan : Tous</option>
+            {(plansQuery.data ?? []).map((p) => (
+              <option key={p._id || p.id} value={p._id || p.id}>
+                {p.nom}
+              </option>
+            ))}
+          </select>
+
+          {(search || statutFilter || planFilter) && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setStatutFilter("");
+                setPlanFilter("");
+                setPage(1);
+              }}
+              className="text-xs font-medium text-platform-600 hover:text-platform-700"
+            >
+              Réinitialiser
+            </button>
+          )}
         </div>
 
         {shopsQuery.isLoading ? (

@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Ban,
   CheckCircle2,
@@ -72,7 +72,7 @@ export default function InvoicesPage() {
       a.click();
       URL.revokeObjectURL(url);
     } catch {
-      setFeedback({ type: "error", text: "Impossible de gÃ©nÃ©rer le PDF officiel." });
+      setFeedback({ type: "error", text: "Impossible de générer le PDF officiel." });
     } finally {
       setIsDownloadingPdf(false);
     }
@@ -144,7 +144,7 @@ export default function InvoicesPage() {
       await remindMutation.mutateAsync(invoice._id ?? invoice.id);
       setFeedback({
         type: "success",
-        text: `Relance envoyÃ©e pour la facture ${invoice.numero ?? "sÃ©lectionnÃ©e"}.`,
+        text: `Relance envoyée pour la facture ${invoice.numero ?? "sélectionnée"}.`,
       });
     } catch (err) {
       setFeedback({
@@ -159,7 +159,7 @@ export default function InvoicesPage() {
       {/* Barre d'action */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-slate-500">
-          GÃ©nÃ©ration et suivi des factures d&apos;abonnement
+          Génération et suivi des factures d&apos;abonnement
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -199,7 +199,7 @@ export default function InvoicesPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
           >
             <ShieldCheck className="h-4 w-4" />
-            VÃ©rifier / Scanner
+            Vérifier / Scanner
           </button>
           <button
             type="button"
@@ -210,7 +210,7 @@ export default function InvoicesPage() {
             className="inline-flex items-center gap-1.5 rounded-lg bg-platform-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-platform-700"
           >
             <Plus className="h-4 w-4" />
-            CrÃ©er une facture
+            Créer une facture
           </button>
         </div>
       </div>
@@ -232,7 +232,7 @@ export default function InvoicesPage() {
             setCreateOpen(false);
             setFeedback({
               type: "success",
-              text: res?.message || "Facture certifiÃ©e Ã©mise avec succÃ¨s.",
+              text: res?.message || "Facture certifiée émise avec succès.",
             });
           }}
         />
@@ -253,12 +253,12 @@ export default function InvoicesPage() {
       {/* 4 KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          label="Total (sÃ©lection)"
+          label="Total (sélection)"
           value={formatCdf(totaux.selection)}
           valueClass="text-platform-600"
         />
         <KpiCard
-          label="EncaissÃ©"
+          label="Encaissé"
           value={formatCdf(totaux.encaisse)}
           valueClass="text-emerald-600"
         />
@@ -286,7 +286,7 @@ export default function InvoicesPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Boutique, numÃ©ro de facture..."
+              placeholder="Boutique, numéro de facture..."
               className="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-platform-500 focus:outline-none"
             />
           </div>
@@ -324,10 +324,10 @@ export default function InvoicesPage() {
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-platform-500 focus:outline-none"
             >
               <option value="">Statut: Tous</option>
-              <option value="paye">PayÃ©</option>
+              <option value="paye">Payé</option>
               <option value="en_attente">En attente</option>
               <option value="en_retard">En retard</option>
-              <option value="annule">AnnulÃ©</option>
+              <option value="annule">Annulé</option>
             </select>
           </div>
 
@@ -335,7 +335,7 @@ export default function InvoicesPage() {
             <Filter className="h-4 w-4 text-slate-400" />
             <input
               type="month"
-              aria-label="Filtrer par pÃ©riode"
+              aria-label="Filtrer par période"
               value={periodMonth}
               onChange={(e) => {
                 setPeriodMonth(e.target.value);
@@ -350,12 +350,12 @@ export default function InvoicesPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs font-medium text-slate-400">
-                <th className="px-5 py-3.5">NÂ° Facture</th>
+                <th className="px-5 py-3.5">N° Facture</th>
                 <th className="px-5 py-3.5">Boutique</th>
                 <th className="px-5 py-3.5">Plan</th>
-                <th className="px-5 py-3.5">PÃ©riode</th>
+                <th className="px-5 py-3.5">Période</th>
                 <th className="px-5 py-3.5">Montant</th>
-                <th className="px-5 py-3.5">Ã‰chÃ©ance</th>
+                <th className="px-5 py-3.5">Échéance</th>
                 <th className="px-5 py-3.5">Statut</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -376,7 +376,7 @@ export default function InvoicesPage() {
               ) : factures.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
-                    Aucune facture trouvÃ©e pour cette sÃ©lection.
+                    Aucune facture trouvée pour cette sélection.
                   </td>
                 </tr>
               ) : (
@@ -389,16 +389,16 @@ export default function InvoicesPage() {
                         {inv.numero ?? id}
                       </td>
                       <td className="px-5 py-4 font-medium text-slate-900">
-                        {inv.shopNom ?? inv.boutique?.nom ?? "â€”"}
+                        {inv.shopNom ?? inv.boutique?.nom ?? "—"}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
-                        {inv.planNom ?? inv.plan?.nom ?? "â€”"}
+                        {inv.planNom ?? inv.plan?.nom ?? "—"}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
                         {inv.periode ?? formatPeriodLabel(inv.dateEmission)}
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-900">
-                        {formatCdf(inv.montant)}
+                        {formatCdf(inv.montant, inv.devise || "FCFA")}
                       </td>
                       <td className="px-5 py-4 text-slate-500">
                         {formatInvoiceDate(inv.dateEcheance)}
@@ -416,7 +416,7 @@ export default function InvoicesPage() {
                             <>
                               <button
                                 type="button"
-                                title="Marquer comme payÃ©e"
+                                title="Marquer comme payée"
                                 disabled={updateStatusMutation.isPending}
                                 onClick={async () => {
                                   await updateStatusMutation.mutateAsync({
@@ -425,7 +425,7 @@ export default function InvoicesPage() {
                                   });
                                   setFeedback({
                                     type: "success",
-                                    text: `Facture ${inv.numero} marquÃ©e comme payÃ©e.`,
+                                    text: `Facture ${inv.numero} marquée comme payée.`,
                                   });
                                 }}
                                 className="rounded p-1.5 text-emerald-600 transition hover:bg-emerald-50"
@@ -443,7 +443,7 @@ export default function InvoicesPage() {
                                   });
                                   setFeedback({
                                     type: "success",
-                                    text: `Facture ${inv.numero} annulÃ©e.`,
+                                    text: `Facture ${inv.numero} annulée.`,
                                   });
                                 }}
                                 className="rounded p-1.5 text-rose-500 transition hover:bg-rose-50"
@@ -463,7 +463,7 @@ export default function InvoicesPage() {
                           )}
                           <button
                             type="button"
-                            title="AperÃ§u de la facture"
+                            title="Aperçu de la facture"
                             onClick={() => setPreviewInvoice(inv)}
                             className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700"
                           >
@@ -471,7 +471,7 @@ export default function InvoicesPage() {
                           </button>
                           <button
                             type="button"
-                            title="TÃ©lÃ©charger / Imprimer le PDF officiel"
+                            title="Télécharger / Imprimer le PDF officiel"
                             disabled={isDownloadingPdf}
                             onClick={() => handlePrintPdf(inv)}
                             className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
@@ -501,7 +501,7 @@ export default function InvoicesPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="rounded border border-slate-200 px-3 py-1 hover:bg-slate-50 disabled:opacity-40"
               >
-                PrÃ©cÃ©dent
+                Précédent
               </button>
               <button
                 type="button"

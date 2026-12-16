@@ -366,14 +366,9 @@ function PlatformSettingsContent({ settings }) {
 
   return (
     <section className="space-y-4">
-      <header>
-        <h2 className="text-xl font-semibold text-slate-900">
-          Paramètres plateforme
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Configuration globale de la plateforme Stockline.
-        </p>
-      </header>
+      <p className="text-sm text-slate-500">
+        Configuration globale de la plateforme Stockline.
+      </p>
 
       <div
         aria-label="Sections des paramètres plateforme"
@@ -614,9 +609,8 @@ function PlatformSettingsContent({ settings }) {
                   onClick={() => {
                     const snapshot = {
                       exportedAt: new Date().toISOString(),
-                      general: generalValues,
-                      emails: emailValues,
-                      plans: plansQuery.data ?? [],
+                      general,
+                      emails,
                     };
                     const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
                       type: "application/json;charset=utf-8",
@@ -647,7 +641,7 @@ function PlatformSettingsContent({ settings }) {
                   <input
                     type="file"
                     accept=".json"
-                    disabled={!isSuperAdmin}
+                    disabled={!canWrite}
                     className="hidden"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -685,14 +679,9 @@ export default function PlatformSettingsPage() {
   if (settingsQuery.isError) {
     return (
       <section className="space-y-4">
-        <header>
-          <h2 className="text-xl font-semibold text-slate-900">
-            Paramètres plateforme
-          </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Configuration globale de la plateforme Stockline.
-          </p>
-        </header>
+        <p className="text-sm text-slate-500">
+          Configuration globale de la plateforme Stockline.
+        </p>
         <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
           <div>

@@ -19,6 +19,15 @@ function formatAmount(value, devise = "XAF") {
   return `${n.toLocaleString("fr-FR")} ${devise}`;
 }
 
+const PERIOD_PRESETS = [
+  "Abonnement mensuel",
+  "Abonnement trimestriel",
+  "Abonnement annuel",
+  "Renouvellement mensuel",
+  "Mise en service & formation",
+  "Autre (personnalisé)",
+];
+
 export function InvoiceComposerPanel({
   shops = [],
   isSubmitting,
@@ -27,6 +36,7 @@ export function InvoiceComposerPanel({
 }) {
   const [shopId, setShopId] = useState("");
   const [devise, setDevise] = useState("XAF");
+  const [periodePreset, setPeriodePreset] = useState("Abonnement mensuel");
   const [periodeLibelle, setPeriodeLibelle] = useState("Abonnement mensuel");
   const [dateEcheance, setDateEcheance] = useState(() => {
     const d = new Date(Date.now() + 14 * 864e5);
@@ -153,13 +163,35 @@ export function InvoiceComposerPanel({
             <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
               Période / Libellé *
             </label>
-            <input
-              required
-              maxLength={80}
+            <select
               className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-platform-500"
-              value={periodeLibelle}
-              onChange={(e) => setPeriodeLibelle(e.target.value)}
-            />
+              value={periodePreset}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPeriodePreset(val);
+                if (val !== "Autre (personnalisé)") {
+                  setPeriodeLibelle(val);
+                } else {
+                  setPeriodeLibelle("");
+                }
+              }}
+            >
+              {PERIOD_PRESETS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            {periodePreset === "Autre (personnalisé)" && (
+              <input
+                required
+                maxLength={80}
+                placeholder="Saisissez le libellé personnalisé..."
+                className="mt-2 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none focus:border-platform-500"
+                value={periodeLibelle}
+                onChange={(e) => setPeriodeLibelle(e.target.value)}
+              />
+            )}
           </div>
 
           <div>

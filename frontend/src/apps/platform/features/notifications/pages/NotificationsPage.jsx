@@ -56,12 +56,9 @@ export default function NotificationsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-6">
-      {/* Header */}
+      {/* Barre d'action */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Centre de notifications</h1>
-          <p className="mt-0.5 text-sm text-slate-500">{nonLues} non lues</p>
-        </div>
+        <p className="text-sm font-medium text-slate-500">{nonLues} non lues</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <button

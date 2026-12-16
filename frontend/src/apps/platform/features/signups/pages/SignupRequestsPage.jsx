@@ -104,15 +104,12 @@ export default function SignupRequestsPage() {
   return (
     <div className="-m-4 flex min-h-[calc(100vh-72px)] flex-col bg-white sm:-m-6 lg:flex-row">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="border-b border-slate-200 px-6 py-5">
-          <h1 className="text-2xl font-bold text-slate-900">
-            Demandes en attente
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+        <div className="border-b border-slate-200 px-6 py-4">
+          <p className="text-sm text-slate-500">
             {totalCount} demande{totalCount > 1 ? "s" : ""} à traiter
           </p>
 
-          <div className="relative mt-4">
+          <div className="relative mt-3">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"

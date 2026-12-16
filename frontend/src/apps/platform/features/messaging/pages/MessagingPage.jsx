@@ -257,11 +257,10 @@ export default function MessagingPage() {
       <div className="grid min-h-[680px] grid-cols-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm lg:grid-cols-12">
         {/* Left column — Conversations */}
         <div className="flex flex-col border-b border-slate-200/80 lg:col-span-4 lg:border-r lg:border-b-0">
-          <div className="border-b border-slate-100 p-5">
-            <h1 className="text-lg font-bold text-slate-900">Messagerie Support</h1>
-            <p className="text-xs text-slate-500">Conversations avec les tenants</p>
+          <div className="border-b border-slate-100 p-4">
+            <p className="text-xs font-medium text-slate-500">Conversations avec les tenants</p>
 
-            <div className="relative mt-4">
+            <div className="relative mt-3">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"

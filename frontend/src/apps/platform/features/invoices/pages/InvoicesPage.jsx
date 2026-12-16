@@ -94,14 +94,11 @@ export default function InvoicesPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-6">
-      {/* Header */}
+      {/* Barre d'action */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Factures Platform</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Génération et suivi des factures d&apos;abonnement
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          Génération et suivi des factures d&apos;abonnement
+        </p>
         <button
           type="button"
           onClick={handleExportCsv}

@@ -111,13 +111,10 @@ export default function PlansPage() {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">Plans tarifaires</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {publishedCount} plan{publishedCount > 1 ? "s" : ""} visible
-            {publishedCount > 1 ? "s" : ""} sur la page d&apos;inscription
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          {publishedCount} plan{publishedCount > 1 ? "s" : ""} visible
+          {publishedCount > 1 ? "s" : ""} sur la page d&apos;inscription
+        </p>
 
         <button
           className="inline-flex items-center gap-2 rounded-xl bg-platform-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-platform-700 disabled:opacity-50"

@@ -166,16 +166,11 @@ export default function ShopsPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Boutiques (Annuaire tenants)
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            {totalCount} boutique{totalCount > 1 ? "s" : ""} · {activeCount} active
-            {activeCount > 1 ? "s" : ""}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          Annuaire tenants · {totalCount} boutique{totalCount > 1 ? "s" : ""} ·{" "}
+          {activeCount} active{activeCount > 1 ? "s" : ""}
+        </p>
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-platform-200 bg-platform-50/80 px-4 py-3 text-sm text-platform-900">

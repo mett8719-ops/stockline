@@ -84,14 +84,11 @@ export default function TicketsPage() {
 
   return (
     <div className="mx-auto max-w-7xl p-6">
-      {/* Header */}
+      {/* Barre d'info */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Tickets Support</h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Demandes de toutes les boutiques · {activeCount} actifs
-          </p>
-        </div>
+        <p className="text-sm text-slate-500">
+          Demandes de toutes les boutiques · {activeCount} actifs
+        </p>
         <div className="inline-flex items-center gap-2 rounded-full border border-platform-200 bg-platform-50 px-3.5 py-1.5 text-xs font-medium text-platform-700">
           <Shield className="h-3.5 w-3.5" />
           Données protégées / Accès isolé

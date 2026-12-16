@@ -71,14 +71,6 @@ export default function AnalyticsPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Analytique d&apos;usage</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Données agrégées et anonymisées — aucune donnée commerciale n&apos;est exposée
-        </p>
-      </div>
-
       {/* Privacy banner */}
       <div className="flex items-start gap-3 bg-purple-50 border border-purple-100 rounded-xl p-4 mb-6">
         <ShieldCheck size={18} className="text-purple-600 flex-shrink-0 mt-0.5" />

@@ -123,16 +123,11 @@ export default function BillingPage() {
 
   return (
     <div className="space-y-6">
-      {/* En-tête */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900">
-            Abonnements &amp; Facturation
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Suivi des revenus et des paiements platform
-          </p>
-        </div>
+      {/* Barre d'action */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          Suivi des revenus et des paiements plateforme
+        </p>
         <button
           aria-label="Rafraîchir"
           className={`inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 shadow-sm transition hover:bg-slate-50 ${

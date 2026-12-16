@@ -68,7 +68,7 @@ export function ApplicationStatusGuard({ children }) {
 
 export default function ProtectedRoute({ children }) {
   const location = useLocation();
-  const { isAuthenticated, isInitialized } = useAuth();
+  const { user, isAuthenticated, isInitialized } = useAuth();
   const blockingStatus = authStore((state) => state.blockingStatus);
   const allowSuspendedSubscription =
     blockingStatus?.code === "SHOP_SUSPENDED" &&
@@ -92,6 +92,11 @@ export default function ProtectedRoute({ children }) {
         }}
       />
     );
+  }
+
+  // Un Super-Admin ne doit jamais entrer dans l'espace boutique via l'URL
+  if (user?.role === "super_admin") {
+    return <Navigate to="/platform/overview" replace />;
   }
 
   return children || <Outlet />;

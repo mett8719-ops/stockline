@@ -13,7 +13,8 @@ import {
   Cell,
   LabelList,
 } from "recharts";
-import { ShieldCheck } from "lucide-react";
+import { ArrowRight, Compass, ShieldCheck, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { useAnalytics } from "../../overview/hooks.js";
 import { formatTenantGrowth } from "../../overview/schemas.js";
 
@@ -48,7 +49,9 @@ function ModuleTooltip({ active, payload, label }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 export default function AnalyticsPage() {
+  const navigate = useNavigate();
   const [jours, setJours] = useState(30);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
   const { data, isLoading } = useAnalytics(jours);
 
   const growthData = useMemo(() => {
@@ -163,9 +166,13 @@ export default function AnalyticsPage() {
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
               Nombre de sessions sur {jours} jours ·{" "}
-              <span className="text-purple-600 cursor-pointer">
-                Guide la roadmap produit
-              </span>
+              <button
+                type="button"
+                onClick={() => setRoadmapOpen(true)}
+                className="font-medium text-purple-600 underline-offset-2 hover:text-purple-700 hover:underline"
+              >
+                Orienter la feuille de route produit
+              </button>
             </p>
           </div>
           <button
@@ -268,6 +275,88 @@ export default function AnalyticsPage() {
           </ResponsiveContainer>
         )}
       </div>
+
+      {roadmapOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="roadmap-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
+                  <Compass aria-hidden="true" size={18} />
+                </span>
+                <div>
+                  <h2 id="roadmap-modal-title" className="text-lg font-bold text-slate-900">
+                    Priorités de la feuille de route
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Basées sur l&apos;usage réel sur {jours} jours (données anonymisées)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer"
+                onClick={() => setRoadmapOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <X aria-hidden="true" size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-2.5">
+              {modulesData.slice(0, 5).map((mod, idx) => (
+                <div
+                  key={mod._id}
+                  className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-600 text-xs font-bold text-white">
+                      {idx + 1}
+                    </span>
+                    <span className="text-sm font-semibold capitalize text-slate-800">
+                      {mod._id}
+                    </span>
+                  </div>
+                  <span className="text-xs font-medium text-purple-700">
+                    {(mod.sessions ?? 0).toLocaleString("fr-FR")} sessions
+                  </span>
+                </div>
+              ))}
+              {modulesData.length === 0 && (
+                <p className="py-4 text-center text-sm text-slate-400">
+                  Aucune donnée d&apos;usage sur cette période.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setRoadmapOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              >
+                Fermer
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRoadmapOpen(false);
+                  navigate("/platform/feature-flags");
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700"
+              >
+                Gérer les Feature Flags
+                <ArrowRight aria-hidden="true" size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

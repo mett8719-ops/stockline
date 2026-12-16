@@ -175,6 +175,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         prixMensuel: 45000,
         cycle: BILLING_CYCLE.MONTHLY,
       },
+      cguAcceptees: true,
       statut: SIGNUP_STATUS.PENDING,
     },
     {
@@ -197,6 +198,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         prixMensuel: 120000,
         cycle: BILLING_CYCLE.MONTHLY,
       },
+      cguAcceptees: true,
       statut: SIGNUP_STATUS.IN_REVIEW,
     },
     {
@@ -219,6 +221,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         prixMensuel: 15000,
         cycle: BILLING_CYCLE.MONTHLY,
       },
+      cguAcceptees: true,
       statut: SIGNUP_STATUS.INFO_REQUESTED,
     },
   ];
@@ -514,7 +517,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
     const p3 = products[2];
     const seedSales = [
       {
-        numero: "VTE-2026-0001",
+        reference: "#0001",
         lignes: [
           {
             produitId: p1._id,
@@ -527,20 +530,22 @@ async function seedDemoData({ plansCrees, shopDemo }) {
             beneficeLigne: (p1.prixVente - p1.prixAchat) * 2,
           },
         ],
-        totalBrut: p1.prixVente * 2,
-        totalNet: p1.prixVente * 2,
+        sousTotal: p1.prixVente * 2,
+        montantTotal: p1.prixVente * 2,
         montantPaye: p1.prixVente * 2,
+        montantRemis: p1.prixVente * 2,
         beneficeTotal: (p1.prixVente - p1.prixAchat) * 2,
+        statut: "payee",
         paiements: [{ mode: "especes", montant: p1.prixVente * 2 }],
         clientId: createdCustomers[0]._id,
         clientNom: createdCustomers[0].nom,
-        vendeurId: caissier?._id || gerant?._id,
-        vendeurNom: caissier?.nom || "Caissier Démo",
+        caissierId: caissier?._id || gerant?._id,
+        caissierNom: caissier?.nom || "Caissier Démo",
         clientOperationId: "seed-sale-0001",
         createdAt: daysAgo(2),
       },
       {
-        numero: "VTE-2026-0002",
+        reference: "#0002",
         lignes: [
           {
             produitId: p2._id,
@@ -563,20 +568,22 @@ async function seedDemoData({ plansCrees, shopDemo }) {
             beneficeLigne: (p3.prixVente - p3.prixAchat) * 5,
           },
         ],
-        totalBrut: p2.prixVente * 3 + p3.prixVente * 5,
-        totalNet: p2.prixVente * 3 + p3.prixVente * 5,
+        sousTotal: p2.prixVente * 3 + p3.prixVente * 5,
+        montantTotal: p2.prixVente * 3 + p3.prixVente * 5,
         montantPaye: p2.prixVente * 3 + p3.prixVente * 5,
+        montantRemis: p2.prixVente * 3 + p3.prixVente * 5,
         beneficeTotal: (p2.prixVente - p2.prixAchat) * 3 + (p3.prixVente - p3.prixAchat) * 5,
+        statut: "payee",
         paiements: [{ mode: "mobile_money", montant: p2.prixVente * 3 + p3.prixVente * 5 }],
         clientId: createdCustomers[1]._id,
         clientNom: createdCustomers[1].nom,
-        vendeurId: caissier?._id || gerant?._id,
-        vendeurNom: caissier?.nom || "Caissier Démo",
+        caissierId: caissier?._id || gerant?._id,
+        caissierNom: caissier?.nom || "Caissier Démo",
         clientOperationId: "seed-sale-0002",
         createdAt: daysAgo(1),
       },
       {
-        numero: "VTE-2026-0003",
+        reference: "#0003",
         lignes: [
           {
             produitId: p1._id,
@@ -589,15 +596,17 @@ async function seedDemoData({ plansCrees, shopDemo }) {
             beneficeLigne: p1.prixVente - p1.prixAchat,
           },
         ],
-        totalBrut: p1.prixVente,
-        totalNet: p1.prixVente,
+        sousTotal: p1.prixVente,
+        montantTotal: p1.prixVente,
         montantPaye: p1.prixVente,
+        montantRemis: p1.prixVente,
         beneficeTotal: p1.prixVente - p1.prixAchat,
+        statut: "payee",
         paiements: [{ mode: "especes", montant: p1.prixVente }],
         clientId: createdCustomers[0]._id,
         clientNom: createdCustomers[0].nom,
-        vendeurId: gerant?._id,
-        vendeurNom: gerant?.nom || "Gérant Démo",
+        caissierId: gerant?._id,
+        caissierNom: gerant?.nom || "Gérant Démo",
         clientOperationId: "seed-sale-0003",
         createdAt: new Date(),
       },
@@ -666,31 +675,32 @@ async function seedDemoData({ plansCrees, shopDemo }) {
   // ── 10. Documents commerciaux (Devis / Factures clients) ────────────────
   const docCount = await DocumentModel.countDocuments({ shopId });
   if (docCount === 0 && createdCustomers[2] && products[0]) {
+    const devTotal = products[0].prixVente * 5;
+    const facTotal = products[1].prixVente * 4;
     await DocumentModel.insertMany([
       {
         shopId,
         type: DOCUMENT_TYPES.QUOTE,
         numero: "DEV-2026-0001",
         clientId: createdCustomers[2]._id,
-        clientSnapshot: {
-          nom: createdCustomers[2].nom,
-          telephone: createdCustomers[2].telephone,
-          adresse: createdCustomers[2].adresse,
-        },
+        clientNom: createdCustomers[2].nom,
+        clientTelephone: createdCustomers[2].telephone,
+        clientAdresse: createdCustomers[2].adresse,
         lignes: [
           {
             produitId: products[0]._id,
             designation: products[0].nom,
             quantite: 5,
             prixUnitaire: products[0].prixVente,
-            totalLigne: products[0].prixVente * 5,
+            totalLigne: devTotal,
           },
         ],
-        totalHt: products[0].prixVente * 5,
-        totalTtc: products[0].prixVente * 5,
+        sousTotal: devTotal,
+        montantTotal: devTotal,
+        montantRestant: devTotal,
         statut: DOCUMENT_STATUS.PENDING,
         dateEmission: daysAgo(2),
-        dateEcheance: daysFromNow(14),
+        dateValidite: daysFromNow(14),
         creePar: gerant?._id,
       },
       {
@@ -698,26 +708,26 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         type: DOCUMENT_TYPES.INVOICE,
         numero: "FAC-2026-0001",
         clientId: createdCustomers[2]._id,
-        clientSnapshot: {
-          nom: createdCustomers[2].nom,
-          telephone: createdCustomers[2].telephone,
-          adresse: createdCustomers[2].adresse,
-        },
+        clientNom: createdCustomers[2].nom,
+        clientTelephone: createdCustomers[2].telephone,
+        clientAdresse: createdCustomers[2].adresse,
         lignes: [
           {
             produitId: products[1]._id,
             designation: products[1].nom,
             quantite: 4,
             prixUnitaire: products[1].prixVente,
-            totalLigne: products[1].prixVente * 4,
+            totalLigne: facTotal,
           },
         ],
-        totalHt: products[1].prixVente * 4,
-        totalTtc: products[1].prixVente * 4,
-        montantPaye: products[1].prixVente * 4,
+        sousTotal: facTotal,
+        montantTotal: facTotal,
+        montantPaye: facTotal,
+        montantRestant: 0,
         statut: DOCUMENT_STATUS.PAID,
         dateEmission: daysAgo(5),
         dateEcheance: daysFromNow(25),
+        datePaiement: daysAgo(4),
         creePar: gerant?._id,
       },
     ]);
@@ -767,7 +777,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         auteurRole: gerant.role,
         sujet: "Demande d'activation du quota multi-caisses",
         description: "Nous ouvrons une deuxième caisse cette semaine sur T001.",
-        categorie: "Compte & Plan",
+        categorie: "quota",
         priorite: TICKET_PRIORITY.HIGH,
         statut: TICKET_STATUS.IN_PROGRESS,
         reponses: [
@@ -791,7 +801,7 @@ async function seedDemoData({ plansCrees, shopDemo }) {
         auteurRole: caissier.role,
         sujet: "Imprimante thermique à calibrer",
         description: "Le rouleau de tickets 80mm semble légèrement décalé.",
-        categorie: "Matériel",
+        categorie: "technique",
         priorite: TICKET_PRIORITY.NORMAL,
         statut: TICKET_STATUS.OPEN,
       },

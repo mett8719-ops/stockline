@@ -35,6 +35,7 @@ const PlatformSettingsModel = require("../dry-app/platform/features/setting/mode
 const ShopModel = require("../dry-app/platform/features/shop/model/shop.model");
 const CategoryModel = require("../dry-app/boutique/features/category/model/category.model");
 const ProductModel = require("../dry-app/boutique/features/product/model/product.model");
+const { seedDemoData } = require("./seed-demo-data");
 
 /** Les trois plans de la page tarifaire. */
 const PLANS = [
@@ -363,12 +364,17 @@ const FLAGS = [
     }
   }
 
+  // ══ 8. DONNEES DEMO COMPLETES (PLATEFORME, BOUTIQUE, SUPPORT) ═══════
+  await seedDemoData({ plansCrees, shopDemo });
+
   console.log("\nSeed termine avec succes !".cyan.bold);
   console.log("════════════════════════════════════════════════════════════".cyan);
   console.log("COMPTES DE TEST PRETS POUR L'EQUIPE :".yellow.bold);
-  console.log("1. Super-Admin Plateforme : admin@stockline.cg  / ChangeMoi2026!");
-  console.log("2. Gérant Boutique        : gerant@stockline.cg / Boutique2026!");
-  console.log("3. Caissier Boutique      : caissier@stockline.cg / Caissier2026!");
+  console.log("1. Super-Admin Plateforme : admin@stockline.cg      / ChangeMoi2026!");
+  console.log("2. Gérant Boutique        : gerant@stockline.cg     / Boutique2026!");
+  console.log("3. Caissier Boutique      : caissier@stockline.cg   / Caissier2026!");
+  console.log("4. Magasinier Boutique    : magasinier@stockline.cg / Magasinier2026!");
+  console.log("5. Comptable Boutique     : comptable@stockline.cg  / Comptable2026!");
   console.log("════════════════════════════════════════════════════════════".cyan);
   console.log(`Doc API : http://localhost:${process.env.PORT || 4000}/api-docs\n`.green);
 

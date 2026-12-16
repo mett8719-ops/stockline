@@ -2,8 +2,10 @@
  * Connexion MongoDB partagee (Mongoose).
  *
  * Choix de configuration expliques :
- *  - `sanitizeFilter`  : neutralise les operateurs Mongo ($ne, $gt...) injectes
- *                        dans un filtre. Deuxieme barriere anti-injection NoSQL.
+ *  - `strictQuery: true`: ignore les champs inconnus du schema dans les filtres.
+ *  - `sanitizeFilter`  : desactive globalement car les entrees HTTP sont deja
+ *                        sanitisees par `mongoSanitizeV5` + Zod (`req.validated`),
+ *                        et l'option globale casse les requetes serveur ($gte, $in...).
  *  - `maxPoolSize: 20` : plusieurs boutiques interrogent la MEME base en
  *                        parallele. Un pool trop petit fait attendre les caisses.
  *  - `autoIndex` OFF en prod : la creation d'index a chaud bloque la base.
@@ -15,7 +17,6 @@ const colors = require("colors");
 const connectDB = async () => {
   try {
     mongoose.set("strictQuery", true);
-    mongoose.set("sanitizeFilter", true);
 
     const conn = await mongoose.connect(process.env.MONGO_URI, {
       maxPoolSize: Number(process.env.MONGO_POOL_SIZE || 20),

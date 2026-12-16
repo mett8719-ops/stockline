@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import {
   LineChart,
   Line,
@@ -120,20 +120,27 @@ export default function OverviewPage() {
   );
   const growthLabel = useMemo(() => computeMrrGrowthLabel(evolutionData), [evolutionData]);
 
-  const totalBoutiques = repartition.reduce((s, p) => s + (p.count ?? p.boutiques ?? 0), 0);
+  const boutiquesActivesVal =
+    typeof kpis.boutiquesActives === "object"
+      ? (kpis.boutiquesActives?.valeur ?? 0)
+      : (kpis.boutiquesActives ?? 0);
+  const nouvellesCeMoisVal =
+    typeof kpis.boutiquesActives === "object"
+      ? kpis.boutiquesActives?.nouvellesCeMois
+      : kpis.nouvellesCeMois;
+  const mrrVal =
+    typeof kpis.mrr === "object" ? (kpis.mrr?.valeur ?? 0) : (kpis.mrr ?? 0);
+  const mrrEvolutionVal =
+    typeof kpis.mrr === "object"
+      ? kpis.mrr?.evolution
+      : kpis.evolutionMrrPourcent;
+
+  const totalBoutiques = repartition.reduce(
+    (s, p) => s + (p.total ?? p.count ?? p.boutiques ?? 0),
+    0,
+  );
 
   const planColors = { Starter: "#6366f1", Pro: "#8b5cf6", Enterprise: "#a78bfa" };
-
-  // date/time for subtitle initialized once to keep render pure
-  const [dateFormatted] = useState(() => {
-    const label = new Date().toLocaleDateString("fr-FR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
-    return label.charAt(0).toUpperCase() + label.slice(1);
-  });
 
   if (isError) {
     return (
@@ -145,20 +152,6 @@ export default function OverviewPage() {
 
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Vue d&apos;ensemble</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Plateforme Stockline Africa · {dateFormatted}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-green-600 font-medium">
-          <span className="w-2 h-2 bg-green-500 rounded-full" />
-          Tous les systèmes opérationnels
-        </div>
-      </div>
-
       {/* KPI Cards */}
       {isLoading ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
@@ -169,15 +162,19 @@ export default function OverviewPage() {
           <KpiCard
             icon={Store}
             label="Boutiques actives"
-            value={(kpis.boutiquesActives ?? 0).toLocaleString("fr-FR")}
-            sub={kpis.nouvellesCeMois ? `+${kpis.nouvellesCeMois} ce mois` : undefined}
+            value={boutiquesActivesVal.toLocaleString("fr-FR")}
+            sub={nouvellesCeMoisVal ? `+${nouvellesCeMoisVal} ce mois` : undefined}
             color="purple"
           />
           <KpiCard
             icon={CreditCard}
-            label="MRR (CDF)"
-            value={(kpis.mrr ?? 0).toLocaleString("fr-FR")}
-            sub={kpis.evolutionMrrPourcent != null ? `${kpis.evolutionMrrPourcent >= 0 ? "+" : ""}${kpis.evolutionMrrPourcent}% vs mois dernier` : undefined}
+            label="MRR (XAF)"
+            value={mrrVal.toLocaleString("fr-FR")}
+            sub={
+              mrrEvolutionVal != null
+                ? `${mrrEvolutionVal >= 0 ? "+" : ""}${mrrEvolutionVal}% vs mois dernier`
+                : undefined
+            }
             color="blue"
           />
           <KpiCard
@@ -205,7 +202,7 @@ export default function OverviewPage() {
           <div className="flex items-start justify-between mb-1">
             <div>
               <h2 className="font-semibold text-gray-800">Évolution du MRR</h2>
-              <p className="text-xs text-gray-400">Juillet 2023 – Janvier 2024</p>
+              <p className="text-xs text-gray-400">7 derniers mois</p>
             </div>
             {growthLabel && (
               <span className="bg-purple-100 text-purple-700 text-xs font-semibold px-2.5 py-1 rounded-full">
@@ -266,7 +263,7 @@ export default function OverviewPage() {
                 <PlanBar
                   key={p.plan ?? p.nom}
                   name={p.plan ?? p.nom}
-                  count={p.count ?? p.boutiques ?? 0}
+                  count={p.total ?? p.count ?? p.boutiques ?? 0}
                   total={totalBoutiques}
                   color={planColors[p.plan ?? p.nom] ?? "#6366f1"}
                 />

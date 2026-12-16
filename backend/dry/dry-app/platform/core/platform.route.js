@@ -267,11 +267,22 @@ registerRoute({
 const createInvoiceSchema = z
   .object({
     shopId: objectId,
-    montant: money,
+    montant: z.coerce.number().min(0).optional(),
     devise: safeText(10).default("XAF"),
     periodeLibelle: safeText(80).default("Facturation manuelle"),
     dateEcheance: z.string().optional(),
     statut: z.enum(["en_attente", "paye"]).default("en_attente"),
+    tauxTva: z.coerce.number().min(0).max(100).default(0),
+    lignes: z
+      .array(
+        z.object({
+          designation: safeText(200),
+          quantite: z.coerce.number().int().min(1).max(10000),
+          prixUnitaire: z.coerce.number().min(0),
+        }),
+      )
+      .max(20)
+      .optional(),
     notes: safeText(500).optional(),
   })
   .openapi("CreatePlatformInvoice");
@@ -281,6 +292,18 @@ router.post(
   superAdminOnly,
   validate({ body: createInvoiceSchema }),
   billing.createInvoice
+);
+
+router.post(
+  "/invoices/verify",
+  validate({ body: z.object({ code: safeText(500) }) }),
+  billing.verifyDocument
+);
+
+router.get(
+  "/invoices/:id/pdf",
+  validate({ params: idParam }),
+  billing.downloadInvoicePdf
 );
 
 const updateInvoiceStatusSchema = z

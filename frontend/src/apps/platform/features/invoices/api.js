@@ -33,3 +33,16 @@ export async function updateInvoiceStatus({ id, statut }) {
   );
   return data?.data ?? data;
 }
+
+export async function verifyInvoiceDocument(code) {
+  const { data } = await apiClient.post("/platform/invoices/verify", { code });
+  return data?.data ?? data;
+}
+
+export async function fetchInvoicePdfBlob(id) {
+  const response = await apiClient.get(
+    `/platform/invoices/${encodeURIComponent(id)}/pdf`,
+    { responseType: "blob" },
+  );
+  return response.data;
+}

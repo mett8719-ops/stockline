@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import {
   Ban,
   CheckCircle2,
@@ -9,16 +9,23 @@ import {
   Plus,
   Printer,
   Search,
-  X,
+  ShieldCheck,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPlatformPlans } from "@/apps/platform/features/shared/api.js";
 import { useShops } from "@/apps/platform/features/shops/hooks.js";
+import { fetchInvoicePdfBlob } from "../api.js";
+import {
+  DocumentVerifyPanel,
+  InvoiceComposerPanel,
+  InvoiceOfficialPreviewModal,
+} from "../components/InvoiceWorkspaceComponents.jsx";
 import {
   useCreateInvoice,
   useInvoices,
   useRemindInvoice,
   useUpdateInvoiceStatus,
+  useVerifyInvoiceDocument,
 } from "../hooks.js";
 import {
   buildInvoicesCsv,
@@ -46,18 +53,43 @@ export default function InvoicesPage() {
   const [feedback, setFeedback] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [invoiceForm, setInvoiceForm] = useState({
-    shopId: "",
-    montant: "",
-    devise: "XAF",
-    periodeLibelle: "Abonnement mensuel",
-    statut: "en_attente",
-    notes: "",
-  });
+  const [verifyOpen, setVerifyOpen] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
 
   const shopsQuery = useShops({ page: 1, limit: 100 });
   const createInvoiceMutation = useCreateInvoice();
   const updateStatusMutation = useUpdateInvoiceStatus();
+  const verifyMutation = useVerifyInvoiceDocument();
+
+  async function handleDownloadPdf(invoice) {
+    setIsDownloadingPdf(true);
+    try {
+      const blob = await fetchInvoicePdfBlob(invoice._id ?? invoice.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Facture-${invoice.numero || "Stockline"}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setFeedback({ type: "error", text: "Impossible de gÃ©nÃ©rer le PDF officiel." });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  }
+
+  async function handlePrintPdf(invoice) {
+    setIsDownloadingPdf(true);
+    try {
+      const blob = await fetchInvoicePdfBlob(invoice._id ?? invoice.id);
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      setFeedback({ type: "error", text: "Impossible d'ouvrir le PDF pour impression." });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  }
 
   const dateRange = useMemo(() => {
     if (!periodMonth) return {};
@@ -112,7 +144,7 @@ export default function InvoicesPage() {
       await remindMutation.mutateAsync(invoice._id ?? invoice.id);
       setFeedback({
         type: "success",
-        text: `Relance envoyée pour la facture ${invoice.numero ?? "sélectionnée"}.`,
+        text: `Relance envoyÃ©e pour la facture ${invoice.numero ?? "sÃ©lectionnÃ©e"}.`,
       });
     } catch (err) {
       setFeedback({
@@ -127,7 +159,7 @@ export default function InvoicesPage() {
       {/* Barre d'action */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-slate-500">
-          Génération et suivi des factures d&apos;abonnement
+          GÃ©nÃ©ration et suivi des factures d&apos;abonnement
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -160,14 +192,51 @@ export default function InvoicesPage() {
           </button>
           <button
             type="button"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setCreateOpen(false);
+              setVerifyOpen((v) => !v);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            VÃ©rifier / Scanner
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setVerifyOpen(false);
+              setCreateOpen((v) => !v);
+            }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-platform-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-platform-700"
           >
             <Plus className="h-4 w-4" />
-            Créer une facture
+            CrÃ©er une facture
           </button>
         </div>
       </div>
+
+      {verifyOpen && (
+        <DocumentVerifyPanel
+          verifyMutation={verifyMutation}
+          onClose={() => setVerifyOpen(false)}
+        />
+      )}
+
+      {createOpen && (
+        <InvoiceComposerPanel
+          shops={shopsQuery.data?.boutiques ?? []}
+          isSubmitting={createInvoiceMutation.isPending}
+          onCancel={() => setCreateOpen(false)}
+          onSubmit={async (payload) => {
+            const res = await createInvoiceMutation.mutateAsync(payload);
+            setCreateOpen(false);
+            setFeedback({
+              type: "success",
+              text: res?.message || "Facture certifiÃ©e Ã©mise avec succÃ¨s.",
+            });
+          }}
+        />
+      )}
 
       {feedback && (
         <div
@@ -184,12 +253,12 @@ export default function InvoicesPage() {
       {/* 4 KPI cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <KpiCard
-          label="Total (sélection)"
+          label="Total (sÃ©lection)"
           value={formatCdf(totaux.selection)}
           valueClass="text-platform-600"
         />
         <KpiCard
-          label="Encaissé"
+          label="EncaissÃ©"
           value={formatCdf(totaux.encaisse)}
           valueClass="text-emerald-600"
         />
@@ -217,7 +286,7 @@ export default function InvoicesPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Boutique, numéro de facture..."
+              placeholder="Boutique, numÃ©ro de facture..."
               className="w-full rounded-lg border border-slate-200 py-2 pr-3 pl-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-platform-500 focus:outline-none"
             />
           </div>
@@ -255,10 +324,10 @@ export default function InvoicesPage() {
               className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 focus:border-platform-500 focus:outline-none"
             >
               <option value="">Statut: Tous</option>
-              <option value="paye">Payé</option>
+              <option value="paye">PayÃ©</option>
               <option value="en_attente">En attente</option>
               <option value="en_retard">En retard</option>
-              <option value="annule">Annulé</option>
+              <option value="annule">AnnulÃ©</option>
             </select>
           </div>
 
@@ -266,7 +335,7 @@ export default function InvoicesPage() {
             <Filter className="h-4 w-4 text-slate-400" />
             <input
               type="month"
-              aria-label="Filtrer par période"
+              aria-label="Filtrer par pÃ©riode"
               value={periodMonth}
               onChange={(e) => {
                 setPeriodMonth(e.target.value);
@@ -281,12 +350,12 @@ export default function InvoicesPage() {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs font-medium text-slate-400">
-                <th className="px-5 py-3.5">N° Facture</th>
+                <th className="px-5 py-3.5">NÂ° Facture</th>
                 <th className="px-5 py-3.5">Boutique</th>
                 <th className="px-5 py-3.5">Plan</th>
-                <th className="px-5 py-3.5">Période</th>
+                <th className="px-5 py-3.5">PÃ©riode</th>
                 <th className="px-5 py-3.5">Montant</th>
-                <th className="px-5 py-3.5">Échéance</th>
+                <th className="px-5 py-3.5">Ã‰chÃ©ance</th>
                 <th className="px-5 py-3.5">Statut</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -307,7 +376,7 @@ export default function InvoicesPage() {
               ) : factures.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-5 py-10 text-center text-slate-400">
-                    Aucune facture trouvée pour cette sélection.
+                    Aucune facture trouvÃ©e pour cette sÃ©lection.
                   </td>
                 </tr>
               ) : (
@@ -320,10 +389,10 @@ export default function InvoicesPage() {
                         {inv.numero ?? id}
                       </td>
                       <td className="px-5 py-4 font-medium text-slate-900">
-                        {inv.shopNom ?? inv.boutique?.nom ?? "—"}
+                        {inv.shopNom ?? inv.boutique?.nom ?? "â€”"}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
-                        {inv.planNom ?? inv.plan?.nom ?? "—"}
+                        {inv.planNom ?? inv.plan?.nom ?? "â€”"}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
                         {inv.periode ?? formatPeriodLabel(inv.dateEmission)}
@@ -347,7 +416,7 @@ export default function InvoicesPage() {
                             <>
                               <button
                                 type="button"
-                                title="Marquer comme payée"
+                                title="Marquer comme payÃ©e"
                                 disabled={updateStatusMutation.isPending}
                                 onClick={async () => {
                                   await updateStatusMutation.mutateAsync({
@@ -356,7 +425,7 @@ export default function InvoicesPage() {
                                   });
                                   setFeedback({
                                     type: "success",
-                                    text: `Facture ${inv.numero} marquée comme payée.`,
+                                    text: `Facture ${inv.numero} marquÃ©e comme payÃ©e.`,
                                   });
                                 }}
                                 className="rounded p-1.5 text-emerald-600 transition hover:bg-emerald-50"
@@ -374,7 +443,7 @@ export default function InvoicesPage() {
                                   });
                                   setFeedback({
                                     type: "success",
-                                    text: `Facture ${inv.numero} annulée.`,
+                                    text: `Facture ${inv.numero} annulÃ©e.`,
                                   });
                                 }}
                                 className="rounded p-1.5 text-rose-500 transition hover:bg-rose-50"
@@ -394,7 +463,7 @@ export default function InvoicesPage() {
                           )}
                           <button
                             type="button"
-                            title="Aperçu de la facture"
+                            title="AperÃ§u de la facture"
                             onClick={() => setPreviewInvoice(inv)}
                             className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700"
                           >
@@ -402,9 +471,10 @@ export default function InvoicesPage() {
                           </button>
                           <button
                             type="button"
-                            title="Imprimer"
-                            onClick={() => window.print()}
-                            className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700"
+                            title="TÃ©lÃ©charger / Imprimer le PDF officiel"
+                            disabled={isDownloadingPdf}
+                            onClick={() => handlePrintPdf(inv)}
+                            className="rounded p-1.5 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40"
                           >
                             <Printer className="h-4 w-4" />
                           </button>
@@ -431,7 +501,7 @@ export default function InvoicesPage() {
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 className="rounded border border-slate-200 px-3 py-1 hover:bg-slate-50 disabled:opacity-40"
               >
-                Précédent
+                PrÃ©cÃ©dent
               </button>
               <button
                 type="button"
@@ -446,230 +516,13 @@ export default function InvoicesPage() {
         )}
       </div>
 
-      {/* Invoice Preview Modal (FAC-06 / FAC-07) */}
-      {previewInvoice && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-              <h2 className="text-base font-bold text-slate-900">
-                Aperçu facture {previewInvoice.numero ?? ""}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setPreviewInvoice(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="space-y-5 p-6">
-              <div className="flex items-start justify-between border-b border-slate-100 pb-4">
-                <div>
-                  <p className="text-lg font-bold text-platform-700">Stockline Africa</p>
-                  <p className="text-xs text-slate-500">Facturation SaaS &amp; Abonnements</p>
-                </div>
-                <span
-                  className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                    getInvoiceStatusMeta(previewInvoice.statut).cls
-                  }`}
-                >
-                  {getInvoiceStatusMeta(previewInvoice.statut).label}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-xs text-slate-400">Facturé à</p>
-                  <p className="font-semibold text-slate-900">
-                    {previewInvoice.shopNom ?? previewInvoice.boutique?.nom ?? "—"}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-xs text-slate-400">Échéance</p>
-                  <p className="font-medium text-slate-800">
-                    {formatInvoiceDate(previewInvoice.dateEcheance)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500">
-                    <tr>
-                      <th className="px-4 py-2.5">Description</th>
-                      <th className="px-4 py-2.5">Période</th>
-                      <th className="px-4 py-2.5 text-right">Montant</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-t border-slate-100">
-                      <td className="px-4 py-3 font-medium text-slate-800">
-                        Abonnement Plan {previewInvoice.planNom ?? previewInvoice.plan?.nom ?? "Standard"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {previewInvoice.periode ?? formatPeriodLabel(previewInvoice.dateEmission)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
-                        {formatCdf(previewInvoice.montant)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="flex items-center justify-between border-t border-slate-100 pt-4">
-                <span className="text-sm font-medium text-slate-500">Total à payer</span>
-                <span className="text-xl font-bold text-slate-900">
-                  {formatCdf(previewInvoice.montant)}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 border-t border-slate-100 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Printer className="h-4 w-4" />
-                Imprimer
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-lg bg-platform-600 px-4 py-2 text-sm font-medium text-white hover:bg-platform-700"
-              >
-                <Download className="h-4 w-4" />
-                PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900">Créer une facture boutique</h2>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              className="mt-4 space-y-3"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                try {
-                  const res = await createInvoiceMutation.mutateAsync({
-                    shopId: invoiceForm.shopId,
-                    montant: Number(invoiceForm.montant),
-                    devise: invoiceForm.devise,
-                    periodeLibelle: invoiceForm.periodeLibelle,
-                    statut: invoiceForm.statut,
-                    notes: invoiceForm.notes || undefined,
-                  });
-                  setCreateOpen(false);
-                  setFeedback({
-                    type: "success",
-                    text: res?.message || "Facture émise avec succès.",
-                  });
-                } catch (err) {
-                  setFeedback({
-                    type: "error",
-                    text: err?.response?.data?.error?.message || "Impossible de créer la facture.",
-                  });
-                }
-              }}
-            >
-              <div>
-                <label className="text-xs font-medium text-slate-600">Boutique *</label>
-                <select
-                  required
-                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                  value={invoiceForm.shopId}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, shopId: e.target.value })}
-                >
-                  <option value="">Sélectionner une boutique...</option>
-                  {(shopsQuery.data?.boutiques ?? []).map((s) => (
-                    <option key={s._id || s.id} value={s._id || s.id}>
-                      {s.code ? `${s.code} · ` : ""}{s.nom}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-slate-600">Montant *</label>
-                  <input
-                    required
-                    type="number"
-                    min="1"
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                    value={invoiceForm.montant}
-                    onChange={(e) => setInvoiceForm({ ...invoiceForm, montant: e.target.value })}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-medium text-slate-600">Devise</label>
-                  <select
-                    className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                    value={invoiceForm.devise}
-                    onChange={(e) => setInvoiceForm({ ...invoiceForm, devise: e.target.value })}
-                  >
-                    <option value="XAF">XAF</option>
-                    <option value="CDF">CDF</option>
-                    <option value="EUR">EUR</option>
-                    <option value="USD">USD</option>
-                  </select>
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-600">Période / Libellé</label>
-                <input
-                  required
-                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                  value={invoiceForm.periodeLibelle}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, periodeLibelle: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="text-xs font-medium text-slate-600">Statut initial</label>
-                <select
-                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
-                  value={invoiceForm.statut}
-                  onChange={(e) => setInvoiceForm({ ...invoiceForm, statut: e.target.value })}
-                >
-                  <option value="en_attente">En attente</option>
-                  <option value="paye">Payée immédiatement</option>
-                </select>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm"
-                >
-                  Annuler
-                </button>
-                <button
-                  type="submit"
-                  disabled={createInvoiceMutation.isPending}
-                  className="rounded-xl bg-platform-600 px-4 py-2 text-sm font-semibold text-white hover:bg-platform-700"
-                >
-                  {createInvoiceMutation.isPending ? "Émission..." : "Émettre la facture"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <InvoiceOfficialPreviewModal
+        invoice={previewInvoice}
+        isDownloadingPdf={isDownloadingPdf}
+        onDownloadPdf={handleDownloadPdf}
+        onPrintPdf={handlePrintPdf}
+        onClose={() => setPreviewInvoice(null)}
+      />
     </div>
   );
 }

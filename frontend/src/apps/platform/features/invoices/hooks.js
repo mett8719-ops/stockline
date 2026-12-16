@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createInvoice, fetchInvoices, remindInvoice, updateInvoiceStatus } from "./api.js";
+import {
+  createInvoice,
+  fetchInvoices,
+  remindInvoice,
+  updateInvoiceStatus,
+  verifyInvoiceDocument,
+} from "./api.js";
 
 export function useInvoices(params = {}) {
   return useQuery({
@@ -36,5 +42,11 @@ export function useUpdateInvoiceStatus() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["platform", "invoices"] });
     },
+  });
+}
+
+export function useVerifyInvoiceDocument() {
+  return useMutation({
+    mutationFn: verifyInvoiceDocument,
   });
 }

@@ -18,6 +18,12 @@ const PlatformInvoiceModel = require("../model/platform-invoice.model");
 const PaymentModel = require("../model/payment.model");
 const ShopModel = require("../../shop/model/shop.model");
 const UserModel = require("../../../../boutique/features/auth/model/user.model");
+const DocumentModel = require("../../../../boutique/features/document/model/document.model");
+const SaleModel = require("../../../../boutique/features/sale/model/sale.model");
+const {
+  computeInvoiceSignature,
+  generatePlatformInvoicePdfBuffer,
+} = require("../services/invoice-pdf.service");
 const colors = require("colors");
 
 /** GET /platform/billing — Ecran "Abonnements & Facturation". */
@@ -377,8 +383,17 @@ const sendReminder = asyncHandler(async (req, res) => {
 
 /** POST /platform/invoices — Emission manuelle d'une facture plateforme. */
 const createInvoice = asyncHandler(async (req, res) => {
-  const { shopId, montant, devise, periodeLibelle, dateEcheance, statut, notes } =
-    req.validated.body;
+  const {
+    shopId,
+    montant,
+    devise,
+    periodeLibelle,
+    dateEcheance,
+    statut,
+    tauxTva = 0,
+    lignes = [],
+    notes,
+  } = req.validated.body;
 
   const boutique = await ShopModel.findById(shopId).populate("planId", "nom").lean();
   if (!boutique) throw AppError.notFound("Boutique introuvable");
@@ -391,6 +406,39 @@ const createInvoice = asyncHandler(async (req, res) => {
     numero = `PF-${year}-${String(seq).padStart(4, "0")}`;
   }
 
+  const normalizedLines = Array.isArray(lignes) && lignes.length > 0
+    ? lignes.map((l) => {
+        const qte = Number(l.quantite || 1);
+        const pu = Number(l.prixUnitaire || 0);
+        return {
+          designation: String(l.designation || "").trim(),
+          quantite: qte,
+          prixUnitaire: pu,
+          totalLigne: Math.round(qte * pu),
+        };
+      })
+    : [
+        {
+          designation: `Abonnement Stockline (${periodeLibelle || "Facturation manuelle"})`,
+          quantite: 1,
+          prixUnitaire: Number(montant || 0),
+          totalLigne: Number(montant || 0),
+        },
+      ];
+
+  const sousTotalHt = normalizedLines.reduce((sum, l) => sum + l.totalLigne, 0);
+  const tvaRate = Number(tauxTva || 0);
+  const montantTva = Math.round((sousTotalHt * tvaRate) / 100);
+  const totalTtc = sousTotalHt + montantTva;
+  const resolvedDevise = devise || boutique.devise || "XAF";
+
+  const signatureNumerique = computeInvoiceSignature({
+    numero,
+    shopId: boutique._id,
+    montant: totalTtc,
+    devise: resolvedDevise,
+  });
+
   const now = new Date();
   const facture = await PlatformInvoiceModel.create({
     numero,
@@ -399,19 +447,24 @@ const createInvoice = asyncHandler(async (req, res) => {
     planId: boutique.planId?._id,
     planNom: boutique.planId?.nom || "Personnalisé",
     periodeLibelle: periodeLibelle || "Facturation manuelle",
-    montant,
-    devise: devise || boutique.devise || "XAF",
+    montant: totalTtc,
+    sousTotalHt,
+    tauxTva: tvaRate,
+    montantTva,
+    devise: resolvedDevise,
+    lignes: normalizedLines,
     statut: statut || "en_attente",
     dateEmission: now,
     dateEcheance: dateEcheance ? new Date(dateEcheance) : new Date(Date.now() + 14 * 864e5),
     datePaiement: statut === "paye" ? now : undefined,
     notes,
+    signatureNumerique,
   });
 
   await notifyShop({
     shopId: boutique._id,
     titre: `Nouvelle facture ${numero}`,
-    message: `Une facture d'abonnement de ${montant} ${facture.devise} a ete emise.`,
+    message: `Une facture d'abonnement de ${totalTtc} ${facture.devise} a ete emise.`,
     categorie: NOTIFICATION_CATEGORIES.BILLING,
     lien: "/subscription",
   });
@@ -421,10 +474,121 @@ const createInvoice = asyncHandler(async (req, res) => {
     cible: "PlatformInvoice",
     cibleId: facture._id,
     shopId: boutique._id,
-    apres: { numero, montant, statut: facture.statut },
+    apres: { numero, montant: totalTtc, statut: facture.statut, signatureNumerique },
   });
 
   return success(res, { message: `Facture ${numero} creee.`, facture }, 201);
+});
+
+/** GET /platform/invoices/:id/pdf — Generation et telechargement PDF officiel Stockline. */
+const downloadInvoicePdf = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params;
+  const facture = await PlatformInvoiceModel.findById(id).lean();
+  if (!facture) throw AppError.notFound("Facture introuvable");
+
+  const shop = await ShopModel.findById(facture.shopId)
+    .select("nom code ville pays email rccm devise")
+    .lean();
+
+  const pdfBuffer = await generatePlatformInvoicePdfBuffer(facture, shop);
+
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader(
+    "Content-Disposition",
+    `attachment; filename="Facture-${facture.numero}.pdf"`,
+  );
+  return res.send(pdfBuffer);
+});
+
+/**
+ * POST /platform/invoices/verify — Authentifie une facture ou un recu Stockline
+ * par numero, code certificat (SL-CERT-...) ou payload JSON scanne depuis le QR.
+ */
+const verifyDocument = asyncHandler(async (req, res) => {
+  const { code } = req.validated.body;
+  const raw = String(code || "").trim();
+
+  let lookupNumero = raw;
+  let lookupSignature = raw.startsWith("SL-CERT-") ? raw : null;
+
+  if (raw.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed.numero) lookupNumero = String(parsed.numero).trim();
+      if (parsed.signature) lookupSignature = String(parsed.signature).trim();
+    } catch {
+      throw AppError.badRequest("Contenu QR invalide");
+    }
+  }
+
+  // 1. Recherche dans les factures plateforme (avec verification cryptographique HMAC)
+  const platFilter = lookupSignature
+    ? { $or: [{ signatureNumerique: lookupSignature }, { numero: lookupNumero }] }
+    : { numero: lookupNumero };
+  const platInv = await PlatformInvoiceModel.findOne(platFilter).lean();
+
+  if (platInv) {
+    const expectedSig = computeInvoiceSignature(platInv);
+    const sigValide = !lookupSignature || lookupSignature === expectedSig;
+    return success(res, {
+      authentique: sigValide,
+      source: "Facture Plateforme Stockline",
+      numero: platInv.numero,
+      boutique: platInv.shopNom,
+      montant: platInv.montant,
+      devise: platInv.devise,
+      statut: platInv.statut,
+      dateEmission: platInv.dateEmission,
+      certificat: expectedSig,
+      integrite: sigValide
+        ? "Signature cryptographique validee (document authentique)"
+        : "Signature non conforme — document potentiellement altere",
+    });
+  }
+
+  // 2. Recherche par numero dans les documents commerciaux boutique (metadonnees d'authenticite uniquement)
+  const docBoutique = await DocumentModel.findOne({ numero: lookupNumero })
+    .setOptions({ bypassTenantGuard: true })
+    .select("numero type statut dateEmission shopId")
+    .lean();
+  if (docBoutique) {
+    const shop = await ShopModel.findById(docBoutique.shopId).select("nom code").lean();
+    return success(res, {
+      authentique: true,
+      source: `Document boutique (${docBoutique.type})`,
+      numero: docBoutique.numero,
+      boutique: shop ? `${shop.code} · ${shop.nom}` : "Boutique enregistrée",
+      statut: docBoutique.statut,
+      dateEmission: docBoutique.dateEmission,
+      integrite: "Document reference dans le registre Stockline (donnees commerciales isolees)",
+    });
+  }
+
+  // 3. Recherche dans les recus de caisse POS
+  const sale = await SaleModel.findOne({
+    $or: [{ reference: lookupNumero }, { clientOperationId: lookupNumero }],
+  })
+    .setOptions({ bypassTenantGuard: true })
+    .select("reference statut createdAt shopId")
+    .lean();
+  if (sale) {
+    const shop = await ShopModel.findById(sale.shopId).select("nom code").lean();
+    return success(res, {
+      authentique: true,
+      source: "Ticket / Reçu de caisse POS",
+      numero: sale.reference,
+      boutique: shop ? `${shop.code} · ${shop.nom}` : "Boutique enregistrée",
+      statut: sale.statut,
+      dateEmission: sale.createdAt,
+      integrite: "Ticket enregistre dans le registre POS Stockline (donnees commerciales isolees)",
+    });
+  }
+
+  return success(res, {
+    authentique: false,
+    numero: lookupNumero,
+    integrite: "Aucun document authentique correspondant trouve dans le systeme Stockline.",
+  });
 });
 
 /** PATCH /platform/invoices/:id/status — Marquer paye ou annule manuellement. */
@@ -482,5 +646,6 @@ const updateInvoiceStatus = asyncHandler(async (req, res) => {
 
 module.exports = {
   billingOverview, listInvoices, createInvoice, updateInvoiceStatus,
+  downloadInvoicePdf, verifyDocument,
   initiatePayment, paymentCallback, checkPaymentStatus, sendReminder,
 };

@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   changeShopPlan,
+  createShop,
   fetchPlatformPlans,
   fetchShopDetail,
   fetchShops,
+  importShops,
+  updateShop,
   updateShopStatus,
 } from "./api.js";
 
@@ -50,6 +53,36 @@ export function useChangeShopPlan() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: changeShopPlan,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: shopKeys.all });
+    },
+  });
+}
+
+export function useCreateShop() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: createShop,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: shopKeys.all });
+    },
+  });
+}
+
+export function useUpdateShop() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateShop,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: shopKeys.all });
+    },
+  });
+}
+
+export function useImportShops() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: importShops,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: shopKeys.all });
     },

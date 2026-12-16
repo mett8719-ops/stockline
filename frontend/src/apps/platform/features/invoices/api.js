@@ -20,3 +20,16 @@ export async function remindInvoice(id) {
   const { data } = await apiClient.post(`/platform/invoices/${encodeURIComponent(id)}/remind`);
   return data;
 }
+
+export async function createInvoice(payload) {
+  const { data } = await apiClient.post("/platform/invoices", payload);
+  return data?.data ?? data;
+}
+
+export async function updateInvoiceStatus({ id, statut }) {
+  const { data } = await apiClient.patch(
+    `/platform/invoices/${encodeURIComponent(id)}/status`,
+    { statut },
+  );
+  return data?.data ?? data;
+}

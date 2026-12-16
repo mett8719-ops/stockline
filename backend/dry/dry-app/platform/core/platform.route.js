@@ -19,7 +19,7 @@ const {
   idParam, paginationQuery, dateRangeQuery, objectId,
   money, phone, safeText, permissionList,
 } = require("../../../core/common-schemas");
-const { SHOP_STATUS, BILLING_CYCLE, NOTIFICATION_CATEGORIES } = require("../../../core/constants");
+const { SHOP_STATUS, BILLING_CYCLE, BUSINESS_TYPES, NOTIFICATION_CATEGORIES } = require("../../../core/constants");
 
 const shops = require("../features/shop/controllers/shop.controllers");
 const analytics = require("../features/analytic/controllers/analytic.controllers");
@@ -87,6 +87,96 @@ registerRoute({
   request: { query: listShopsQuery },
   responses: { 200: platformResponse },
 });
+
+const createShopSchema = z
+  .object({
+    nom: safeText(120),
+    typeActivite: z.enum(BUSINESS_TYPES).default("boutique_detail"),
+    adresse: safeText(250).optional(),
+    ville: safeText(80),
+    pays: safeText(50).default("Congo"),
+    telephone: phone.optional(),
+    email: z.string().email().optional(),
+    devise: safeText(10).default("XAF"),
+    tauxTva: z.coerce.number().min(0).max(100).default(0),
+    planId: objectId.optional(),
+    cycleFacturation: z.enum(Object.values(BILLING_CYCLE)).default(BILLING_CYCLE.MONTHLY),
+    proprietaireNom: safeText(120),
+    proprietaireEmail: z.string().email(),
+    proprietaireTelephone: phone.optional(),
+    motDePasse: z.string().min(8).max(100).optional(),
+  })
+  .openapi("CreateShopDirect");
+
+router.post(
+  "/shops",
+  superAdminOnly,
+  validate({ body: createShopSchema }),
+  shops.createShop
+);
+
+const importShopsSchema = z
+  .object({
+    shops: z
+      .array(
+        z.object({
+          nom: safeText(120),
+          typeActivite: z.enum(BUSINESS_TYPES).optional(),
+          ville: safeText(80).optional(),
+          pays: safeText(50).optional(),
+          telephone: z.string().max(40).optional(),
+          email: z.string().email().optional(),
+          devise: safeText(10).optional(),
+          tauxTva: z.coerce.number().min(0).max(100).optional(),
+          planNom: safeText(60).optional(),
+          cycleFacturation: z.enum(Object.values(BILLING_CYCLE)).optional(),
+          proprietaireNom: safeText(120).optional(),
+          proprietaireEmail: z.string().email().optional(),
+          motDePasse: z.string().min(6).max(100).optional(),
+        })
+      )
+      .min(1)
+      .max(50),
+  })
+  .openapi("ImportShopsBatch");
+
+router.post(
+  "/shops/import",
+  superAdminOnly,
+  validate({ body: importShopsSchema }),
+  shops.importShops
+);
+
+const updateShopSchema = z
+  .object({
+    nom: safeText(120).optional(),
+    typeActivite: z.enum(BUSINESS_TYPES).optional(),
+    adresse: safeText(250).optional(),
+    ville: safeText(80).optional(),
+    pays: safeText(50).optional(),
+    telephone: phone.optional(),
+    email: z.string().email().optional(),
+    devise: safeText(10).optional(),
+    tauxTva: z.coerce.number().min(0).max(100).optional(),
+    delaiPaiementClient: z.coerce.number().int().min(0).max(365).optional(),
+    delaiPaiementFournisseur: z.coerce.number().int().min(0).max(365).optional(),
+    quotasPersonnalises: z
+      .object({
+        boutiques: z.coerce.number().int().min(-1).optional(),
+        utilisateurs: z.coerce.number().int().min(-1).optional(),
+        produits: z.coerce.number().int().min(-1).optional(),
+        stockageMo: z.coerce.number().int().min(-1).optional(),
+      })
+      .optional(),
+  })
+  .openapi("UpdateShopConfig");
+
+router.patch(
+  "/shops/:id",
+  superAdminOnly,
+  validate({ params: idParam, body: updateShopSchema }),
+  shops.updateShop
+);
 
 router.get("/shops/:id", validate({ params: idParam }), shops.getOne);
 registerRoute({
@@ -173,6 +263,38 @@ registerRoute({
   request: { query: listInvoicesQuery },
   responses: { 200: platformResponse },
 });
+
+const createInvoiceSchema = z
+  .object({
+    shopId: objectId,
+    montant: money,
+    devise: safeText(10).default("XAF"),
+    periodeLibelle: safeText(80).default("Facturation manuelle"),
+    dateEcheance: z.string().optional(),
+    statut: z.enum(["en_attente", "paye"]).default("en_attente"),
+    notes: safeText(500).optional(),
+  })
+  .openapi("CreatePlatformInvoice");
+
+router.post(
+  "/invoices",
+  superAdminOnly,
+  validate({ body: createInvoiceSchema }),
+  billing.createInvoice
+);
+
+const updateInvoiceStatusSchema = z
+  .object({
+    statut: z.enum(["en_attente", "paye", "en_retard", "annule"]),
+  })
+  .openapi("UpdateInvoiceStatus");
+
+router.patch(
+  "/invoices/:id/status",
+  superAdminOnly,
+  validate({ params: idParam, body: updateInvoiceStatusSchema }),
+  billing.updateInvoiceStatus
+);
 
 const chargeSchema = z
   .object({

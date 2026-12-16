@@ -211,6 +211,45 @@
     border-color: #27406B;
   }
 
+  /* Adaptation globale du mode sombre bleu nuit (#0B1B33 / #12264A) pour les cartes, tableaux et textes */
+  .dark main .bg-white {
+    background-color: #12264A !important;
+  }
+  .dark main .bg-slate-50,
+  .dark main .bg-gray-50,
+  .dark main .bg-slate-50\/70,
+  .dark main .bg-slate-50\/80 {
+    background-color: #0E203D !important;
+  }
+  .dark main .border-slate-200,
+  .dark main .border-slate-200\/80,
+  .dark main .border-gray-200,
+  .dark main .border-gray-100,
+  .dark main .border-slate-100 {
+    border-color: #27406B !important;
+  }
+  .dark main .text-slate-900,
+  .dark main .text-gray-900,
+  .dark main .text-slate-800,
+  .dark main .text-gray-800 {
+    color: #F1F5F9 !important;
+  }
+  .dark main .text-slate-600,
+  .dark main .text-gray-600,
+  .dark main .text-slate-500,
+  .dark main .text-gray-500,
+  .dark main .text-slate-400,
+  .dark main .text-gray-400 {
+    color: #B6C6E0 !important;
+  }
+  .dark main input,
+  .dark main select,
+  .dark main textarea {
+    background-color: #0B1B33 !important;
+    border-color: #27406B !important;
+    color: #F1F5F9 !important;
+  }
+
   /* Squelette de chargement */
   .skeleton {
     @apply animate-pulse bg-gray-200 rounded;

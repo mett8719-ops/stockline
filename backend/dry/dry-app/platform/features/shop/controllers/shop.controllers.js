@@ -20,7 +20,13 @@ const { success, paginationMeta } = require("../../../../../core/response");
 const { recordAudit } = require("../../../../../core/audit");
 const { sendAccountSuspended } = require("../../../../../core/services/mailer.service");
 const { notifyShop } = require("../../../../../core/services/notification.service");
-const { SHOP_STATUS, NOTIFICATION_CATEGORIES } = require("../../../../../core/constants");
+const {
+  SHOP_STATUS,
+  SHOP_ROLES,
+  BILLING_CYCLE,
+  PERMISSION_LIST,
+  NOTIFICATION_CATEGORIES,
+} = require("../../../../../core/constants");
 
 const ShopModel = require("../model/shop.model");
 const PlanModel = require("../../plan-admin/model/plan.model");
@@ -308,4 +314,232 @@ const changePlan = asyncHandler(async (req, res) => {
   });
 });
 
-module.exports = { list, getOne, updateStatus, changePlan };
+async function generateNextShopCode() {
+  let index = (await ShopModel.countDocuments()) + 1;
+  while (index < 100000) {
+    const candidate = `T${String(index).padStart(3, "0")}`;
+    const exists = await ShopModel.exists({ code: candidate });
+    if (!exists) return candidate;
+    index += 1;
+  }
+  return `T${Date.now().toString().slice(-6)}`;
+}
+
+/** POST /platform/shops — Creation directe d'une boutique et de son gerant. */
+const createShop = asyncHandler(async (req, res) => {
+  const payload = req.validated.body;
+
+  const existingOwner = await UserModel.findOne({
+    email: payload.proprietaireEmail.toLowerCase(),
+  }).lean();
+  if (existingOwner) {
+    throw AppError.conflict("Un compte utilisateur existe deja avec cet email.");
+  }
+
+  let plan = null;
+  if (payload.planId) {
+    plan = await PlanModel.findById(payload.planId).lean();
+    if (!plan) throw AppError.badRequest("Plan tarifaire introuvable");
+  } else {
+    plan = await PlanModel.findOne({ publie: true }).sort({ ordre: 1 }).lean();
+  }
+
+  const code = await generateNextShopCode();
+  const now = new Date();
+  const nextRenewal = new Date(now);
+  if (payload.cycleFacturation === BILLING_CYCLE.YEARLY) {
+    nextRenewal.setFullYear(nextRenewal.getFullYear() + 1);
+  } else {
+    nextRenewal.setMonth(nextRenewal.getMonth() + 1);
+  }
+
+  const boutique = await ShopModel.create({
+    code,
+    nom: payload.nom,
+    typeActivite: payload.typeActivite || "boutique_detail",
+    adresse: payload.adresse,
+    ville: payload.ville,
+    pays: payload.pays || "Congo",
+    telephone: payload.telephone || payload.proprietaireTelephone,
+    email: (payload.email || payload.proprietaireEmail).toLowerCase(),
+    devise: payload.devise || "XAF",
+    tauxTva: payload.tauxTva ?? 0,
+    statut: SHOP_STATUS.ACTIVE,
+    planId: plan?._id,
+    cycleFacturation: payload.cycleFacturation || BILLING_CYCLE.MONTHLY,
+    dateDebutAbonnement: now,
+    dateProchainRenouvellement: nextRenewal,
+  });
+
+  const proprietaire = await UserModel.create({
+    nom: payload.proprietaireNom,
+    email: payload.proprietaireEmail.toLowerCase(),
+    telephone: payload.proprietaireTelephone,
+    passwordHash: payload.motDePasse || "Boutique2026!",
+    role: SHOP_ROLES.ADMIN,
+    shopId: boutique._id,
+    permissions: PERMISSION_LIST,
+    doitChangerMotDePasse: true,
+    actif: true,
+  });
+
+  recordAudit(req, "shop.created_by_platform", {
+    severite: "haute",
+    cible: "Shop",
+    cibleId: boutique._id,
+    shopId: boutique._id,
+    apres: { code: boutique.code, nom: boutique.nom, plan: plan?.nom },
+  });
+
+  return success(
+    res,
+    {
+      message: `Boutique ${boutique.nom} (${boutique.code}) creee avec succes.`,
+      boutique,
+      proprietaire: { id: proprietaire._id, email: proprietaire.email },
+    },
+    201,
+  );
+});
+
+/** PATCH /platform/shops/:id — Personnalisation des parametres d'une boutique. */
+const updateShop = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params;
+  const updates = req.validated.body;
+
+  const boutique = await ShopModel.findById(id);
+  if (!boutique) throw AppError.notFound("Boutique introuvable");
+
+  const allowed = [
+    "nom",
+    "typeActivite",
+    "adresse",
+    "ville",
+    "pays",
+    "telephone",
+    "email",
+    "devise",
+    "tauxTva",
+    "delaiPaiementClient",
+    "delaiPaiementFournisseur",
+    "quotasPersonnalises",
+  ];
+  const avant = {};
+  const apres = {};
+
+  for (const key of allowed) {
+    if (updates[key] !== undefined) {
+      avant[key] = boutique[key];
+      boutique[key] = updates[key];
+      apres[key] = updates[key];
+    }
+  }
+
+  await boutique.save();
+
+  recordAudit(req, "shop.updated_by_platform", {
+    severite: "moyenne",
+    cible: "Shop",
+    cibleId: boutique._id,
+    shopId: boutique._id,
+    avant,
+    apres,
+  });
+
+  return success(res, {
+    message: `Boutique ${boutique.nom} mise a jour.`,
+    boutique,
+  });
+});
+
+/** POST /platform/shops/import — Importation en lot (CSV/JSON) de boutiques. */
+const importShops = asyncHandler(async (req, res) => {
+  const { shops } = req.validated.body;
+  const plans = await PlanModel.find({}).lean();
+  const defaultPlan = plans[0] || null;
+
+  let imported = 0;
+  let skipped = 0;
+  const errors = [];
+
+  for (let i = 0; i < shops.length; i += 1) {
+    const row = shops[i];
+    try {
+      const email = String(row.proprietaireEmail || row.email || "").trim().toLowerCase();
+      if (!email || !row.nom) {
+        skipped += 1;
+        errors.push(`Ligne ${i + 1}: nom et email obligatoires`);
+        continue;
+      }
+
+      const existsUser = await UserModel.exists({ email });
+      const existsShop = await ShopModel.exists({ nom: row.nom.trim() });
+      if (existsUser || existsShop) {
+        skipped += 1;
+        continue;
+      }
+
+      const matchedPlan = row.planNom
+        ? plans.find((p) => p.nom.toLowerCase() === String(row.planNom).trim().toLowerCase())
+        : defaultPlan;
+
+      const code = await generateNextShopCode();
+      const boutique = await ShopModel.create({
+        code,
+        nom: row.nom.trim(),
+        typeActivite: row.typeActivite || "boutique_detail",
+        ville: row.ville || "Brazzaville",
+        pays: row.pays || "Congo",
+        telephone: row.telephone || "",
+        email,
+        devise: row.devise || "XAF",
+        tauxTva: Number(row.tauxTva || 0),
+        statut: SHOP_STATUS.ACTIVE,
+        planId: (matchedPlan || defaultPlan)?._id,
+        cycleFacturation: row.cycleFacturation || BILLING_CYCLE.MONTHLY,
+        dateDebutAbonnement: new Date(),
+        dateProchainRenouvellement: new Date(Date.now() + 30 * 864e5),
+      });
+
+      await UserModel.create({
+        nom: row.proprietaireNom || `Gérant ${row.nom.trim()}`,
+        email,
+        telephone: row.telephone || "",
+        passwordHash: row.motDePasse || "Boutique2026!",
+        role: SHOP_ROLES.ADMIN,
+        shopId: boutique._id,
+        permissions: PERMISSION_LIST,
+        doitChangerMotDePasse: true,
+        actif: true,
+      });
+
+      imported += 1;
+    } catch (err) {
+      skipped += 1;
+      errors.push(`Ligne ${i + 1}: ${err.message}`);
+    }
+  }
+
+  recordAudit(req, "shop.bulk_imported", {
+    severite: "haute",
+    cible: "Shop",
+    apres: { imported, skipped, total: shops.length },
+  });
+
+  return success(res, {
+    message: `Import termine : ${imported} boutique(s) creee(s), ${skipped} ignoree(s).`,
+    imported,
+    skipped,
+    errors,
+  });
+});
+
+module.exports = {
+  list,
+  getOne,
+  createShop,
+  updateShop,
+  importShops,
+  updateStatus,
+  changePlan,
+};

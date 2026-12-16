@@ -13,6 +13,8 @@ import {
   Settings,
   Shield,
   Store,
+  Sun,
+  Moon,
   Ticket,
   Users,
   X,
@@ -22,6 +24,7 @@ import { StocklineLogo } from "@/components/brand/StocklineLogo.jsx";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
 import { useOverview } from "@/apps/platform/features/overview/hooks.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
+import { useTheme } from "@/core/hooks/useTheme.js";
 
 const navigation = [
   { label: "Vue d'ensemble", path: "/platform/overview", icon: LayoutDashboard, end: true },
@@ -136,6 +139,7 @@ function PlatformSidebar({ user, badges = {}, onNavigate, onLogout }) {
 export default function PlatformLayout({ children }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { data: overviewData } = useOverview();
   const actionsRapides = overviewData?.actionsRapides ?? overviewData?.data?.actionsRapides ?? {};
   const sidebarBadges = {
@@ -163,7 +167,7 @@ export default function PlatformLayout({ children }) {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen bg-slate-50 text-slate-900 dark:bg-navy-900 dark:text-slate-100">
       {isMenuOpen && (
         <button
           aria-label="Fermer le menu"
@@ -198,30 +202,43 @@ export default function PlatformLayout({ children }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex min-h-[72px] items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 lg:px-8">
+        <header className="flex min-h-[72px] items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 dark:border-navy-700 dark:bg-navy-800 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               aria-expanded={isMenuOpen}
               aria-label="Ouvrir le menu"
-              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+              className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-700 md:hidden"
               onClick={() => setIsMenuOpen(true)}
               type="button"
             >
               <Menu aria-hidden="true" className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">
+              <h1 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100 sm:text-lg">
                 {activePage?.label || "Console Admin"}
               </h1>
-              <p className="truncate text-xs text-slate-500 sm:text-sm">
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
                 Plateforme Stockline Africa · {dateLabel}
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <button
+              aria-label={theme === "dark" ? "Activer le thème clair" : "Activer le thème sombre"}
+              className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-navy-700 dark:hover:text-white"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Thème clair" : "Thème sombre"}
+              type="button"
+            >
+              {theme === "dark" ? (
+                <Sun aria-hidden="true" className="h-5 w-5" />
+              ) : (
+                <Moon aria-hidden="true" className="h-5 w-5" />
+              )}
+            </button>
             <NotificationBell />
-            <div className="hidden items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 sm:flex">
+            <div className="hidden items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 sm:flex">
               <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
               Tous les systèmes opérationnels
             </div>

@@ -11,7 +11,8 @@ const { success, paginationMeta } = require("../../../../../core/response");
 const { recordAudit } = require("../../../../../core/audit");
 const { sendPaymentReminder } = require("../../../../../core/services/mailer.service");
 const paiement = require("../../../../../core/services/payment/payment.interface");
-const { PAYMENT_STATUS, SHOP_STATUS } = require("../../../../../core/constants");
+const { PAYMENT_STATUS, SHOP_STATUS, BILLING_CYCLE, NOTIFICATION_CATEGORIES } = require("../../../../../core/constants");
+const { notifyShop } = require("../../../../../core/services/notification.service");
 
 const PlatformInvoiceModel = require("../model/platform-invoice.model");
 const PaymentModel = require("../model/payment.model");
@@ -374,7 +375,112 @@ const sendReminder = asyncHandler(async (req, res) => {
   return success(res, { message: `Relance envoyee a ${proprietaire.email}` });
 });
 
+/** POST /platform/invoices — Emission manuelle d'une facture plateforme. */
+const createInvoice = asyncHandler(async (req, res) => {
+  const { shopId, montant, devise, periodeLibelle, dateEcheance, statut, notes } =
+    req.validated.body;
+
+  const boutique = await ShopModel.findById(shopId).populate("planId", "nom").lean();
+  if (!boutique) throw AppError.notFound("Boutique introuvable");
+
+  const year = new Date().getFullYear();
+  let seq = (await PlatformInvoiceModel.countDocuments()) + 1;
+  let numero = `PF-${year}-${String(seq).padStart(4, "0")}`;
+  while (await PlatformInvoiceModel.exists({ numero })) {
+    seq += 1;
+    numero = `PF-${year}-${String(seq).padStart(4, "0")}`;
+  }
+
+  const now = new Date();
+  const facture = await PlatformInvoiceModel.create({
+    numero,
+    shopId: boutique._id,
+    shopNom: boutique.nom,
+    planId: boutique.planId?._id,
+    planNom: boutique.planId?.nom || "Personnalisé",
+    periodeLibelle: periodeLibelle || "Facturation manuelle",
+    montant,
+    devise: devise || boutique.devise || "XAF",
+    statut: statut || "en_attente",
+    dateEmission: now,
+    dateEcheance: dateEcheance ? new Date(dateEcheance) : new Date(Date.now() + 14 * 864e5),
+    datePaiement: statut === "paye" ? now : undefined,
+    notes,
+  });
+
+  await notifyShop({
+    shopId: boutique._id,
+    titre: `Nouvelle facture ${numero}`,
+    message: `Une facture d'abonnement de ${montant} ${facture.devise} a ete emise.`,
+    categorie: NOTIFICATION_CATEGORIES.BILLING,
+    lien: "/subscription",
+  });
+
+  recordAudit(req, "invoice.created_by_platform", {
+    severite: "moyenne",
+    cible: "PlatformInvoice",
+    cibleId: facture._id,
+    shopId: boutique._id,
+    apres: { numero, montant, statut: facture.statut },
+  });
+
+  return success(res, { message: `Facture ${numero} creee.`, facture }, 201);
+});
+
+/** PATCH /platform/invoices/:id/status — Marquer paye ou annule manuellement. */
+const updateInvoiceStatus = asyncHandler(async (req, res) => {
+  const { id } = req.validated.params;
+  const { statut } = req.validated.body;
+
+  const facture = await PlatformInvoiceModel.findById(id);
+  if (!facture) throw AppError.notFound("Facture introuvable");
+
+  const statutAvant = facture.statut;
+  facture.statut = statut;
+  if (statut === "paye") {
+    facture.datePaiement = new Date();
+    facture.joursRetard = 0;
+
+    const boutique = await ShopModel.findById(facture.shopId);
+    if (boutique) {
+      const prochain = new Date(
+        Math.max(
+          new Date(boutique.dateProchainRenouvellement || Date.now()).getTime(),
+          Date.now(),
+        ),
+      );
+      if (boutique.cycleFacturation === BILLING_CYCLE.YEARLY) {
+        prochain.setFullYear(prochain.getFullYear() + 1);
+      } else {
+        prochain.setMonth(prochain.getMonth() + 1);
+      }
+      boutique.dateProchainRenouvellement = prochain;
+      if (boutique.statut === SHOP_STATUS.SUSPENDED) {
+        boutique.statut = SHOP_STATUS.ACTIVE;
+        boutique.motifGel = undefined;
+      }
+      await boutique.save();
+    }
+  }
+
+  await facture.save();
+
+  recordAudit(req, "invoice.status_updated", {
+    severite: "haute",
+    cible: "PlatformInvoice",
+    cibleId: facture._id,
+    shopId: facture.shopId,
+    avant: { statut: statutAvant },
+    apres: { statut },
+  });
+
+  return success(res, {
+    message: `Facture ${facture.numero} passee au statut "${statut}".`,
+    facture,
+  });
+});
+
 module.exports = {
-  billingOverview, listInvoices, initiatePayment,
-  paymentCallback, checkPaymentStatus, sendReminder,
+  billingOverview, listInvoices, createInvoice, updateInvoiceStatus,
+  initiatePayment, paymentCallback, checkPaymentStatus, sendReminder,
 };

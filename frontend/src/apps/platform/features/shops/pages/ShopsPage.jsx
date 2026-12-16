@@ -3,11 +3,15 @@ import {
   AlertTriangle,
   Ban,
   CheckCircle2,
+  Download,
   MoreHorizontal,
+  Plus,
   Search,
+  Settings2,
   Shield,
   Snowflake,
   Store,
+  Upload,
   X,
 } from "lucide-react";
 import { parseApiError } from "@/core/api/errors.js";
@@ -17,9 +21,17 @@ import BanShopModal from "../components/BanShopModal.jsx";
 import ChangePlanModal from "../components/ChangePlanModal.jsx";
 import FreezeShopModal from "../components/FreezeShopModal.jsx";
 import {
+  CreateShopModal,
+  EditShopModal,
+  ImportShopsModal,
+} from "../components/ShopAdminModals.jsx";
+import {
   useChangeShopPlan,
+  useCreateShop,
+  useImportShops,
   usePlatformPlans,
   useShops,
+  useUpdateShop,
   useUpdateShopStatus,
 } from "../hooks.js";
 import {
@@ -75,6 +87,13 @@ export default function ShopsPage() {
   const plansQuery = usePlatformPlans();
   const updateStatusMutation = useUpdateShopStatus();
   const changePlanMutation = useChangeShopPlan();
+  const createShopMutation = useCreateShop();
+  const updateShopMutation = useUpdateShop();
+  const importShopsMutation = useImportShops();
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [editShop, setEditShop] = useState(null);
 
   useEffect(() => {
     if (!openMenuShopId) return undefined;
@@ -164,6 +183,18 @@ export default function ShopsPage() {
     });
   }
 
+  function handleExportJson() {
+    const blob = new Blob([JSON.stringify(shops, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `stockline-boutiques-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -171,6 +202,36 @@ export default function ShopsPage() {
           Annuaire tenants · {totalCount} boutique{totalCount > 1 ? "s" : ""} ·{" "}
           {activeCount} active{activeCount > 1 ? "s" : ""}
         </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={shops.length === 0}
+            onClick={handleExportJson}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exporter JSON
+          </button>
+          <button
+            type="button"
+            disabled={!isSuperAdmin}
+            onClick={() => setImportOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Importer CSV / JSON
+          </button>
+          <button
+            type="button"
+            disabled={!isSuperAdmin}
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-platform-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-platform-700 disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            Nouvelle boutique
+          </button>
+        </div>
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-platform-200 bg-platform-50/80 px-4 py-3 text-sm text-platform-900">
@@ -432,6 +493,20 @@ export default function ShopsPage() {
                               </button>
                             </div>
 
+                            <button
+                              className="flex w-full items-center gap-2.5 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                              disabled={!isSuperAdmin}
+                              onClick={() => {
+                                setOpenMenuShopId(null);
+                                setEditShop(shop);
+                              }}
+                              role="menuitem"
+                              type="button"
+                            >
+                              <Settings2 aria-hidden="true" className="h-4 w-4 text-slate-500" />
+                              Personnaliser
+                            </button>
+
                             {shop.statut === "frozen" && (
                               <>
                                 <button
@@ -582,6 +657,44 @@ export default function ShopsPage() {
         plans={plansQuery.data ?? []}
         shop={changePlanShop}
       />
+
+      {createOpen && (
+        <CreateShopModal
+          plans={plansQuery.data ?? []}
+          isSubmitting={createShopMutation.isPending}
+          onClose={() => setCreateOpen(false)}
+          onSubmit={async (payload) => {
+            const res = await createShopMutation.mutateAsync(payload);
+            setCreateOpen(false);
+            setFeedback({ type: "success", message: res?.message || "Boutique créée." });
+          }}
+        />
+      )}
+
+      {editShop && (
+        <EditShopModal
+          shop={editShop}
+          isSubmitting={updateShopMutation.isPending}
+          onClose={() => setEditShop(null)}
+          onSubmit={async (payload) => {
+            const res = await updateShopMutation.mutateAsync(payload);
+            setEditShop(null);
+            setFeedback({ type: "success", message: res?.message || "Boutique personnalisée." });
+          }}
+        />
+      )}
+
+      {importOpen && (
+        <ImportShopsModal
+          isSubmitting={importShopsMutation.isPending}
+          onClose={() => setImportOpen(false)}
+          onSubmit={async (rows) => {
+            const res = await importShopsMutation.mutateAsync(rows);
+            setImportOpen(false);
+            setFeedback({ type: "success", message: res?.message || "Importation terminée." });
+          }}
+        />
+      )}
     </div>
   );
 }

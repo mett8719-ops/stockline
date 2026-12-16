@@ -1,8 +1,25 @@
 import { useMemo, useState } from "react";
-import { Download, FileText, Filter, Mail, Printer, Search, X } from "lucide-react";
+import {
+  Ban,
+  CheckCircle2,
+  Download,
+  FileText,
+  Filter,
+  Mail,
+  Plus,
+  Printer,
+  Search,
+  X,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchPlatformPlans } from "@/apps/platform/features/shared/api.js";
-import { useInvoices, useRemindInvoice } from "../hooks.js";
+import { useShops } from "@/apps/platform/features/shops/hooks.js";
+import {
+  useCreateInvoice,
+  useInvoices,
+  useRemindInvoice,
+  useUpdateInvoiceStatus,
+} from "../hooks.js";
 import {
   buildInvoicesCsv,
   formatCdf,
@@ -28,6 +45,19 @@ export default function InvoicesPage() {
   const [page, setPage] = useState(1);
   const [feedback, setFeedback] = useState(null);
   const [previewInvoice, setPreviewInvoice] = useState(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [invoiceForm, setInvoiceForm] = useState({
+    shopId: "",
+    montant: "",
+    devise: "XAF",
+    periodeLibelle: "Abonnement mensuel",
+    statut: "en_attente",
+    notes: "",
+  });
+
+  const shopsQuery = useShops({ page: 1, limit: 100 });
+  const createInvoiceMutation = useCreateInvoice();
+  const updateStatusMutation = useUpdateInvoiceStatus();
 
   const dateRange = useMemo(() => {
     if (!periodMonth) return {};
@@ -99,15 +129,44 @@ export default function InvoicesPage() {
         <p className="text-sm text-slate-500">
           Génération et suivi des factures d&apos;abonnement
         </p>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={factures.length === 0}
-          className="inline-flex items-center gap-2 rounded-lg bg-platform-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-platform-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download className="h-4 w-4" />
-          Exporter CSV
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={factures.length === 0}
+            onClick={() => {
+              const blob = new Blob([JSON.stringify(factures, null, 2)], {
+                type: "application/json;charset=utf-8",
+              });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `factures-stockline-${new Date().toISOString().slice(0, 10)}.json`;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exporter JSON
+          </button>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={factures.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Exporter CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-platform-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-platform-700"
+          >
+            <Plus className="h-4 w-4" />
+            Créer une facture
+          </button>
+        </div>
       </div>
 
       {feedback && (
@@ -283,17 +342,55 @@ export default function InvoicesPage() {
                         </span>
                       </td>
                       <td className="px-5 py-4 text-right">
-                        <div className="inline-flex items-center gap-2 text-slate-400">
+                        <div className="inline-flex items-center gap-1.5 text-slate-400">
                           {inv.statut !== "paye" && inv.statut !== "annule" && (
-                            <button
-                              type="button"
-                              title="Relancer par email"
-                              disabled={remindMutation.isPending}
-                              onClick={() => handleRemind(inv)}
-                              className="rounded p-1.5 transition hover:bg-platform-50 hover:text-platform-600"
-                            >
-                              <Mail className="h-4 w-4" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                title="Marquer comme payée"
+                                disabled={updateStatusMutation.isPending}
+                                onClick={async () => {
+                                  await updateStatusMutation.mutateAsync({
+                                    id: inv._id ?? inv.id,
+                                    statut: "paye",
+                                  });
+                                  setFeedback({
+                                    type: "success",
+                                    text: `Facture ${inv.numero} marquée comme payée.`,
+                                  });
+                                }}
+                                className="rounded p-1.5 text-emerald-600 transition hover:bg-emerald-50"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Annuler la facture"
+                                disabled={updateStatusMutation.isPending}
+                                onClick={async () => {
+                                  await updateStatusMutation.mutateAsync({
+                                    id: inv._id ?? inv.id,
+                                    statut: "annule",
+                                  });
+                                  setFeedback({
+                                    type: "success",
+                                    text: `Facture ${inv.numero} annulée.`,
+                                  });
+                                }}
+                                className="rounded p-1.5 text-rose-500 transition hover:bg-rose-50"
+                              >
+                                <Ban className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                title="Relancer par email"
+                                disabled={remindMutation.isPending}
+                                onClick={() => handleRemind(inv)}
+                                className="rounded p-1.5 transition hover:bg-platform-50 hover:text-platform-600"
+                              >
+                                <Mail className="h-4 w-4" />
+                              </button>
+                            </>
                           )}
                           <button
                             type="button"
@@ -447,6 +544,129 @@ export default function InvoicesPage() {
                 PDF
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {createOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900">Créer une facture boutique</h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              className="mt-4 space-y-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  const res = await createInvoiceMutation.mutateAsync({
+                    shopId: invoiceForm.shopId,
+                    montant: Number(invoiceForm.montant),
+                    devise: invoiceForm.devise,
+                    periodeLibelle: invoiceForm.periodeLibelle,
+                    statut: invoiceForm.statut,
+                    notes: invoiceForm.notes || undefined,
+                  });
+                  setCreateOpen(false);
+                  setFeedback({
+                    type: "success",
+                    text: res?.message || "Facture émise avec succès.",
+                  });
+                } catch (err) {
+                  setFeedback({
+                    type: "error",
+                    text: err?.response?.data?.error?.message || "Impossible de créer la facture.",
+                  });
+                }
+              }}
+            >
+              <div>
+                <label className="text-xs font-medium text-slate-600">Boutique *</label>
+                <select
+                  required
+                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  value={invoiceForm.shopId}
+                  onChange={(e) => setInvoiceForm({ ...invoiceForm, shopId: e.target.value })}
+                >
+                  <option value="">Sélectionner une boutique...</option>
+                  {(shopsQuery.data?.boutiques ?? []).map((s) => (
+                    <option key={s._id || s.id} value={s._id || s.id}>
+                      {s.code ? `${s.code} · ` : ""}{s.nom}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-medium text-slate-600">Montant *</label>
+                  <input
+                    required
+                    type="number"
+                    min="1"
+                    className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                    value={invoiceForm.montant}
+                    onChange={(e) => setInvoiceForm({ ...invoiceForm, montant: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-medium text-slate-600">Devise</label>
+                  <select
+                    className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                    value={invoiceForm.devise}
+                    onChange={(e) => setInvoiceForm({ ...invoiceForm, devise: e.target.value })}
+                  >
+                    <option value="XAF">XAF</option>
+                    <option value="CDF">CDF</option>
+                    <option value="EUR">EUR</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-600">Période / Libellé</label>
+                <input
+                  required
+                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  value={invoiceForm.periodeLibelle}
+                  onChange={(e) => setInvoiceForm({ ...invoiceForm, periodeLibelle: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-600">Statut initial</label>
+                <select
+                  className="mt-1 h-10 w-full rounded-lg border border-slate-200 px-3 text-sm"
+                  value={invoiceForm.statut}
+                  onChange={(e) => setInvoiceForm({ ...invoiceForm, statut: e.target.value })}
+                >
+                  <option value="en_attente">En attente</option>
+                  <option value="paye">Payée immédiatement</option>
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-sm"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={createInvoiceMutation.isPending}
+                  className="rounded-xl bg-platform-600 px-4 py-2 text-sm font-semibold text-white hover:bg-platform-700"
+                >
+                  {createInvoiceMutation.isPending ? "Émission..." : "Émettre la facture"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

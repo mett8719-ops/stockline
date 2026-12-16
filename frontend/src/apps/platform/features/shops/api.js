@@ -43,4 +43,19 @@ export async function changeShopPlan({ id, planId }) {
   return data?.data ?? null;
 }
 
+export async function createShop(payload) {
+  const { data } = await apiClient.post("/platform/shops", payload);
+  return data?.data ?? null;
+}
+
+export async function updateShop({ id, ...payload }) {
+  const { data } = await apiClient.patch(`/platform/shops/${id}`, payload);
+  return data?.data ?? null;
+}
+
+export async function importShops(shops) {
+  const { data } = await apiClient.post("/platform/shops/import", { shops });
+  return data?.data ?? null;
+}
+
 export { fetchPlatformPlans };

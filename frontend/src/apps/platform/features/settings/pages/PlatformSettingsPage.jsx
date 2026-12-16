@@ -2,10 +2,13 @@ import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Check,
+  Database,
+  Download,
   Globe2,
   Mail,
   RefreshCw,
   Settings2,
+  Upload,
 } from "lucide-react";
 import { parseApiError } from "@/core/api/errors.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
@@ -28,6 +31,7 @@ const tabOptions = [
   { value: "general", label: "Général", icon: Settings2 },
   { value: "emails", label: "Emails & Notifications", icon: Mail },
   { value: "quotas", label: "Limites & Quotas", icon: Globe2 },
+  { value: "backup", label: "Import / Export", icon: Database },
 ];
 
 const generalFields = [
@@ -585,6 +589,85 @@ function PlatformSettingsContent({ settings }) {
                   : "Sauvegarder les modifications"}
               </button>
             )}
+          </div>
+        )}
+
+        {activeTab === "backup" && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Import / Export de la configuration plateforme
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Sauvegardez ou restaurez les paramètres généraux, SMTP et plans tarifaires au format JSON.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 p-4">
+                <p className="text-sm font-semibold text-slate-900">Exporter la configuration (JSON)</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Télécharge un instantané complet des paramètres plateforme et des plans publiés.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const snapshot = {
+                      exportedAt: new Date().toISOString(),
+                      general: generalValues,
+                      emails: emailValues,
+                      plans: plansQuery.data ?? [],
+                    };
+                    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
+                      type: "application/json;charset=utf-8",
+                    });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `stockline-config-${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setToast({ type: "success", message: "Configuration exportée en JSON." });
+                  }}
+                  className="mt-4 inline-flex items-center gap-2 rounded-lg bg-platform-600 px-4 py-2 text-xs font-semibold text-white hover:bg-platform-700"
+                >
+                  <Download className="h-4 w-4" />
+                  Télécharger le fichier JSON
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-4">
+                <p className="text-sm font-semibold text-slate-900">Restaurer depuis un JSON</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Importez un fichier de configuration exporté pour mettre à jour les paramètres généraux et SMTP.
+                </p>
+                <label className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                  <Upload className="h-4 w-4 text-platform-600" />
+                  Importer un fichier JSON
+                  <input
+                    type="file"
+                    accept=".json"
+                    disabled={!isSuperAdmin}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const raw = JSON.parse(await file.text());
+                        const payload = {
+                          ...(raw.general || {}),
+                          ...(raw.emails || {}),
+                        };
+                        await saveSettingsMutation.mutateAsync(payload);
+                        setToast({ type: "success", message: "Paramètres importés et appliqués." });
+                      } catch {
+                        setToast({ type: "error", message: "Fichier JSON invalide." });
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
           </div>
         )}
       </div>

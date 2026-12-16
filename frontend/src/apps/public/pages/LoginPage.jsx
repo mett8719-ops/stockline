@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import AuthPageLayout from "@/apps/public/components/AuthPageLayout.jsx";
 import ForcePasswordChangeModal from "@/apps/public/components/ForcePasswordChangeModal.jsx";
@@ -103,53 +103,71 @@ export default function LoginPage() {
     <>
       <AuthPageLayout>
         <section aria-labelledby="login-title">
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900" id="login-title">
-            Connexion
-          </h1>
-          <p className="mt-1 text-sm text-gray-500">
-            Entrez vos identifiants pour accéder à votre espace.
-          </p>
+          <div className="text-center">
+            <h1
+              className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100"
+              id="login-title"
+            >
+              Connexion
+            </h1>
+            <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+              Accédez à votre boutique ou à votre espace d’administration.
+            </p>
+          </div>
 
-          <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
+          <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
             <div>
               <label
-                className="mb-1.5 block text-sm font-medium text-slate-800"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
                 htmlFor="login-identifier"
               >
                 Email ou téléphone
               </label>
-              <input
-                autoComplete="username"
-                className="h-[42px] w-full rounded-[9px] border border-gray-300 bg-transparent px-3 text-sm text-slate-900 outline-none transition placeholder:text-gray-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
-                id="login-identifier"
-                onChange={(event) => setIdentifier(event.target.value)}
-                placeholder="email@boutique.cg"
-                required
-                value={identifier}
-              />
+              <div className="relative">
+                <Mail
+                  aria-hidden="true"
+                  size={16}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  autoComplete="username"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-600/10 dark:border-navy-700 dark:bg-navy-900/60 dark:text-slate-100 dark:focus:bg-navy-900"
+                  id="login-identifier"
+                  onChange={(event) => setIdentifier(event.target.value)}
+                  placeholder="email@boutique.cg"
+                  required
+                  value={identifier}
+                />
+              </div>
             </div>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-3">
                 <label
-                  className="block text-sm font-medium text-slate-800"
+                  className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300"
                   htmlFor="login-password"
                 >
                   Mot de passe
                 </label>
                 <Link
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className="text-xs font-medium text-brand-600 transition hover:text-brand-700 dark:text-brand-400"
                   to="/forgot-password"
                 >
                   Mot de passe oublié ?
                 </Link>
               </div>
               <div className="relative">
+                <Lock
+                  aria-hidden="true"
+                  size={16}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                />
                 <input
                   autoComplete="current-password"
-                  className="h-[42px] w-full rounded-[9px] border border-gray-300 bg-transparent px-3 pr-11 text-sm text-slate-900 outline-none transition focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-11 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-brand-600 focus:bg-white focus:ring-4 focus:ring-brand-600/10 dark:border-navy-700 dark:bg-navy-900/60 dark:text-slate-100 dark:focus:bg-navy-900"
                   id="login-password"
                   onChange={(event) => setPassword(event.target.value)}
+                  placeholder="••••••••"
                   required
                   type={isPasswordVisible ? "text" : "password"}
                   value={password}
@@ -160,7 +178,7 @@ export default function LoginPage() {
                       ? "Masquer le mot de passe"
                       : "Afficher le mot de passe"
                   }
-                  className="absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-gray-400 hover:text-gray-600"
+                  className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center rounded-r-xl text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
                   onClick={() => setIsPasswordVisible((visible) => !visible)}
                   type="button"
                 >
@@ -175,7 +193,7 @@ export default function LoginPage() {
 
             {notice && (
               <p
-                className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 dark:border-emerald-800/40 dark:bg-emerald-950/40 dark:text-emerald-300"
                 role="status"
               >
                 {notice}
@@ -183,7 +201,7 @@ export default function LoginPage() {
             )}
             {errorMessage && (
               <p
-                className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"
+                className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-800/40 dark:bg-red-950/40 dark:text-red-300"
                 role="alert"
               >
                 {errorMessage}
@@ -191,23 +209,45 @@ export default function LoginPage() {
             )}
 
             <button
-              className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 text-sm font-semibold text-white shadow-sm shadow-brand-600/25 transition hover:bg-brand-700 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={isSubmitting || !isInitialized}
               type="submit"
             >
-              {isSubmitting
-                ? "Connexion..."
-                : isInitialized
-                  ? "Se connecter"
-                  : "Vérification de la session..."}
+              {isSubmitting ? (
+                <>
+                  <Loader2 aria-hidden="true" size={16} className="animate-spin" />
+                  Connexion en cours...
+                </>
+              ) : isInitialized ? (
+                <>
+                  Se connecter
+                  <ArrowRight aria-hidden="true" size={16} />
+                </>
+              ) : (
+                "Vérification de la session..."
+              )}
             </button>
           </form>
 
-          <p className="mt-4 text-center text-xs text-gray-400">
-            <Link className="hover:text-gray-600" to="/">
-              ← Retour à l’accueil Stockline
-            </Link>
-          </p>
+          <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-500 dark:border-navy-700 dark:text-slate-400">
+            <p>
+              Pas encore de boutique ?{" "}
+              <Link
+                className="font-semibold text-brand-600 transition hover:text-brand-700 dark:text-brand-400"
+                to="/inscription"
+              >
+                Créer un compte
+              </Link>
+            </p>
+            <p className="mt-2.5">
+              <Link
+                className="inline-flex items-center gap-1 text-slate-400 transition hover:text-slate-600 dark:hover:text-slate-200"
+                to="/"
+              >
+                ← Retour à l’accueil Stockline
+              </Link>
+            </p>
+          </div>
         </section>
       </AuthPageLayout>
 

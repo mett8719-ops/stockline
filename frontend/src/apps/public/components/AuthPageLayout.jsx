@@ -19,7 +19,7 @@ export default function AuthPageLayout({ children }) {
 
       <div className="relative z-10 w-full max-w-[420px]">
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 shadow-[0_20px_50px_-20px_rgba(15,23,42,0.16)] backdrop-blur dark:border-navy-700 dark:bg-navy-800/95">
-          <div className="h-1.5 w-full bg-gradient-to-r from-brand-600 via-brand-500 to-amber-500" />
+          <div className="h-1.5 w-full bg-brand-600" />
           <div className="p-7 sm:p-8">
             <div className="mb-7 flex justify-center">
               <Link
@@ -27,7 +27,7 @@ export default function AuthPageLayout({ children }) {
                 aria-label="Stockline, accueil"
                 className="rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
               >
-                <StocklineLogo variant="vertical" theme="light" size="lg" />
+                <StocklineLogo variant="vertical" theme="light" size="lg" continuous />
               </Link>
             </div>
             {children}

@@ -321,20 +321,24 @@
   transform: scale(1.15) rotate(-6deg);
 }
 
-.sl-logo-loading .sl-logo-s {
+.sl-logo-loading .sl-logo-s,
+.sl-logo-continuous .sl-logo-s {
   stroke-dasharray: 90 22;
-  animation: slFlowPulse 1.5s ease-in-out infinite;
+  animation: slFlowPulse 2s ease-in-out infinite;
 }
 
-.sl-logo-loading .sl-logo-box {
-  animation: slAmberPop 1.5s ease-in-out infinite;
+.sl-logo-loading .sl-logo-box,
+.sl-logo-continuous .sl-logo-box {
+  animation: slAmberPop 2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sl-logo-enter,
   .sl-logo-animated:hover .sl-logo-s,
   .sl-logo-loading .sl-logo-s,
-  .sl-logo-loading .sl-logo-box {
+  .sl-logo-loading .sl-logo-box,
+  .sl-logo-continuous .sl-logo-s,
+  .sl-logo-continuous .sl-logo-box {
     animation: none !important;
   }
 

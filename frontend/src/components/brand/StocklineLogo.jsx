@@ -58,6 +58,7 @@ export function StocklineLogo({
   subtitle,
   animated = true,
   loading = false,
+  continuous = false,
   className = "",
 }) {
   const px = SYMBOL_SIZES[size] || SYMBOL_SIZES.md;
@@ -67,6 +68,7 @@ export function StocklineLogo({
   const animClass = [
     animated ? "sl-logo-animated sl-logo-enter" : "",
     loading ? "sl-logo-loading" : "",
+    continuous ? "sl-logo-continuous" : "",
   ]
     .filter(Boolean)
     .join(" ");

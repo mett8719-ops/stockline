@@ -8,9 +8,9 @@ import {
   Globe,
   PhoneCall,
   Sparkles,
-  Store,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { StocklineLogo } from "@/components/brand/StocklineLogo.jsx";
 import { parseApiError } from "@/core/api/errors.js";
 import PasswordStrength from "../components/PasswordStrength.jsx";
 import { isStrongPassword } from "../components/password-rules.js";
@@ -342,13 +342,10 @@ export default function SignupPage() {
           <div className="border-b border-slate-100 px-5 py-6 sm:px-8 sm:py-8">
             <Link
               aria-label="Stockline, accueil"
-              className="inline-flex items-center gap-2.5 text-slate-900"
+              className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
               to="/"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white">
-                <Store aria-hidden="true" size={18} />
-              </span>
-              <span className="text-lg font-bold tracking-tight">Stockline</span>
+              <StocklineLogo variant="horizontal" theme="light" size="md" />
             </Link>
             <h1 className="mt-6 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
               {successData ? "Demande envoyée" : "Créez votre compte boutique"}

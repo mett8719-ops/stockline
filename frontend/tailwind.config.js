@@ -43,14 +43,21 @@ export default {
           DEFAULT: "#0f172a",
           hover: "#1e293b",
         },
+        // Mode sombre officiel Stockline (bleu nuit, jamais noir)
+        navy: {
+          700: "#27406B",
+          800: "#12264A",
+          900: "#0B1B33",
+        },
         // Statuts métier
         success: "#16a34a",
         warning: "#f59e0b",
         danger: "#dc2626",
       },
       fontFamily: {
+        display: ["Sora", "Inter", "system-ui", "-apple-system", "sans-serif"],
         sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        mono: ["'Courier New'", "monospace"],
+        mono: ["'JetBrains Mono'", "monospace"],
       },
       borderRadius: {
         card: "12px",

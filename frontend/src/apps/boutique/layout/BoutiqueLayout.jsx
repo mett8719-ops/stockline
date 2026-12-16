@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { StocklineLogo } from "@/components/brand/StocklineLogo.jsx";
 import { useAuth } from "@/core/hooks/useAuth.js";
 import { useTheme } from "@/core/hooks/useTheme.js";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
@@ -71,14 +72,13 @@ function getInitials(name) {
 function BoutiqueSidebar({ shop, user, visibleNavigation, onNavigate }) {
   return (
     <>
-      <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-600 text-lg font-bold text-white">
-          S
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">Stockline</p>
-          <p className="truncate text-xs text-slate-400">Espace boutique</p>
-        </div>
+      <div className="flex h-[72px] items-center border-b border-white/10 px-5">
+        <StocklineLogo
+          variant="horizontal"
+          theme="dark"
+          size="md"
+          subtitle="Espace boutique"
+        />
       </div>
 
       <label className="px-3 pt-5">

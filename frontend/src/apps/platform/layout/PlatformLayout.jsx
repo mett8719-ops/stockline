@@ -14,11 +14,11 @@ import {
   Shield,
   Store,
   Ticket,
-  TrendingUp,
   Users,
   X,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { StocklineLogo } from "@/components/brand/StocklineLogo.jsx";
 import NotificationBell from "@/apps/shared/features/notifications/NotificationBell.jsx";
 import { useOverview } from "@/apps/platform/features/overview/hooks.js";
 import { useAuth } from "@/core/hooks/useAuth.js";
@@ -61,14 +61,13 @@ function getInitials(name) {
 function PlatformSidebar({ user, badges = {}, onNavigate, onLogout }) {
   return (
     <>
-      <div className="flex h-[72px] items-center gap-3 border-b border-white/10 px-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-platform-600 text-white">
-          <TrendingUp aria-hidden="true" className="h-5 w-5" />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-white">Stockline</p>
-          <p className="truncate text-xs text-platform-400">Console Admin</p>
-        </div>
+      <div className="flex h-[72px] items-center border-b border-white/10 px-5">
+        <StocklineLogo
+          variant="horizontal"
+          theme="platform"
+          size="md"
+          subtitle="Console Admin"
+        />
       </div>
 
       <nav aria-label="Navigation plateforme" className="min-h-0 flex-1 overflow-y-auto px-3 py-5">

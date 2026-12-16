@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ArrowUpRight, Menu, TrendingUp, X } from "lucide-react";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
+import { StocklineLogo } from "../../../components/brand/StocklineLogo";
 
 const navigation = [
   { label: "Fonctionnalités", href: "/#fonctionnalités" },
@@ -22,13 +23,10 @@ export default function LandingHeader() {
         <Link
           to="/"
           aria-label="Stockline, accueil"
-          className="inline-flex items-center gap-2.5 rounded-lg text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
+          className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"
           onClick={closeMenu}
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white shadow-sm">
-            <TrendingUp aria-hidden="true" size={19} strokeWidth={2.5} />
-          </span>
-          <span className="text-lg font-bold tracking-tight">Stockline</span>
+          <StocklineLogo variant="horizontal" theme="light" size="md" />
         </Link>
 
         <nav aria-label="Navigation principale" className="hidden items-center gap-8 md:flex">

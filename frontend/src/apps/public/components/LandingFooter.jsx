@@ -1,5 +1,6 @@
-import { ArrowRight, TrendingUp } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { StocklineLogo } from "../../../components/brand/StocklineLogo";
 
 const footerGroups = [
   {
@@ -32,12 +33,10 @@ export default function LandingFooter() {
           <div>
             <Link
               to="/"
-              className="inline-flex items-center gap-2.5 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-400"
+              aria-label="Stockline, accueil"
+              className="inline-flex items-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-400"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600">
-                <TrendingUp aria-hidden="true" size={19} strokeWidth={2.5} />
-              </span>
-              <span className="text-lg font-bold tracking-tight">Stockline</span>
+              <StocklineLogo variant="horizontal" theme="dark" size="md" />
             </Link>
             <p className="mt-4 max-w-xs text-sm leading-6 text-slate-400">
               La gestion commerciale pour les boutiques d’Afrique centrale.

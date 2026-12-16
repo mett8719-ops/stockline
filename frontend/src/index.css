@@ -1,10 +1,147 @@
 /**
- * Styles globaux de l'application.
+ * Styles globaux de l'application Stockline.
  *
- * La police Inter est chargee depuis Google Fonts : c'est celle utilisee dans
- * les maquettes Figma.
+ * Polices officielles embarquées en local (/fonts/*.woff2) selon la charte :
+ *   - Inter (interface & texte courant)
+ *   - Sora (titres & identité de marque)
+ *   - JetBrains Mono (références SKU, reçus, montants alignés)
  */
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/inter-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/inter-latin-800-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/sora-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/sora-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/sora-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/sora-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/sora-latin-800-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/jetbrains-mono-latin-800-normal.woff2") format("woff2");
+}
+
+:root {
+  --sl-bleu: #2563EB;
+  --sl-encre: #1F2937;
+  --sl-ambre: #F59E0B;
+  --sl-gris: #6B7280;
+  --sl-bleu-pale: #EFF6FF;
+  --sl-fond: #F8FAFC;
+  --sl-surface: #FFFFFF;
+  --sl-bordure: #E2E8F0;
+  --sl-texte: #0F172A;
+  --sl-texte-secondaire: #64748B;
+  --sl-succes: #15803D;
+  --sl-alerte: #B45309;
+  --sl-erreur: #DC2626;
+  --sl-plateforme: #6D28D9;
+}
+
+.dark {
+  --sl-fond: #0B1B33;
+  --sl-surface: #12264A;
+  --sl-bordure: #27406B;
+  --sl-texte: #F1F5F9;
+  --sl-texte-secondaire: #B6C6E0;
+  --sl-lien: #7DB2FF;
+  --sl-succes: #4ADE80;
+  --sl-alerte: #FBBF24;
+  --sl-erreur: #F87171;
+}
 
 @tailwind base;
 @tailwind components;
@@ -16,8 +153,19 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    background-color: var(--sl-fond);
+    color: var(--sl-texte);
+    @apply antialiased;
     font-family: "Inter", system-ui, sans-serif;
+  }
+
+  h1, h2, h3 {
+    font-family: "Sora", "Inter", system-ui, sans-serif;
+  }
+
+  .dark body {
+    background-color: #0B1B33;
+    color: #F1F5F9;
   }
 
   /**
@@ -58,8 +206,103 @@
     @apply bg-white rounded-card border border-gray-200 shadow-card;
   }
 
+  .dark .card {
+    background-color: #12264A;
+    border-color: #27406B;
+  }
+
   /* Squelette de chargement */
   .skeleton {
     @apply animate-pulse bg-gray-200 rounded;
+  }
+}
+
+/* Animations officielles du logo Stockline (charte graphique p.34) */
+@keyframes slLogoEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes slFlowDraw {
+  0% {
+    stroke-dashoffset: 110;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes slFlowPulse {
+  0%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  50% {
+    stroke-dashoffset: 16;
+    opacity: 0.85;
+  }
+}
+
+@keyframes slAmberPop {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.16) rotate(-6deg);
+  }
+}
+
+.sl-logo-enter {
+  animation: slLogoEnter 220ms ease-out both;
+}
+
+.sl-logo-s {
+  stroke-dasharray: 110;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 250ms ease-out, transform 150ms ease-out;
+}
+
+.sl-logo-box {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 180ms ease-out;
+}
+
+.sl-logo-animated:hover .sl-logo-s {
+  animation: slFlowDraw 420ms ease-out;
+}
+
+.sl-logo-animated:hover .sl-logo-box {
+  transform: scale(1.15) rotate(-6deg);
+}
+
+.sl-logo-loading .sl-logo-s {
+  stroke-dasharray: 90 22;
+  animation: slFlowPulse 1.5s ease-in-out infinite;
+}
+
+.sl-logo-loading .sl-logo-box {
+  animation: slAmberPop 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-logo-enter,
+  .sl-logo-animated:hover .sl-logo-s,
+  .sl-logo-loading .sl-logo-s,
+  .sl-logo-loading .sl-logo-box {
+    animation: none !important;
+  }
+
+  .sl-logo-animated:hover .sl-logo-box,
+  .sl-logo-s,
+  .sl-logo-box {
+    transition: none !important;
+    transform: none !important;
   }
 }

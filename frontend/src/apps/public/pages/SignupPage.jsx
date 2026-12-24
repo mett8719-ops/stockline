@@ -114,18 +114,32 @@ export default function SignupPage() {
     () => isCongo && Boolean(shopValues.ville) && !congoCities.slice(0, -1).includes(shopValues.ville)
   );
 
-  function updateShopField(field, value) {
-    const updated = { ...shopValues, [field]: value };
-    setShopValues(updated);
-    setBoutique(updated);
-    setFieldErrors((errors) => ({ ...errors, [field]: "" }));
+  function updateShopFields(patch) {
+    setShopValues((current) => {
+      const updated = { ...current, ...patch };
+      setBoutique(updated);
+      return updated;
+    });
+    setFieldErrors((errors) => {
+      const next = { ...errors };
+      for (const key of Object.keys(patch)) {
+        next[key] = "";
+      }
+      return next;
+    });
     setFormError("");
   }
 
+  function updateShopField(field, value) {
+    updateShopFields({ [field]: value });
+  }
+
   function updateOwnerField(field, value) {
-    const updated = { ...ownerValues, [field]: value };
-    setOwnerValues(updated);
-    setProprietaire(updated);
+    setOwnerValues((current) => {
+      const updated = { ...current, [field]: value };
+      setProprietaire(updated);
+      return updated;
+    });
     setFieldErrors((errors) => ({ ...errors, [field]: "" }));
     setFormError("");
   }
@@ -525,10 +539,12 @@ export default function SignupPage() {
                         }`}
                         id="shop-type"
                         onChange={(event) => {
-                          updateShopField("typeActivite", event.target.value);
-                          if (event.target.value !== "autre") {
-                            updateShopField("autreActivite", "");
-                          }
+                          const nextType = event.target.value;
+                          updateShopFields(
+                            nextType !== "autre"
+                              ? { typeActivite: nextType, autreActivite: "" }
+                              : { typeActivite: nextType },
+                          );
                         }}
                         required
                         value={shopValues.typeActivite || ""}
